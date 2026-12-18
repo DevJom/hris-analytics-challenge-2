@@ -1,0 +1,400 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Department {
+  id       Int       @id @default(autoincrement())
+  code     String    @unique
+  name     String
+  teams    Team[]
+  channels Channel[]
+
+  @@map("departments")
+}
+
+model Team {
+  id             Int        @id @default(autoincrement())
+  departmentId   Int        @map("department_id")
+  name           String
+  defaultShiftId Int        @map("default_shift_id")
+  leadEmployeeId Int?       @map("lead_employee_id")
+  department     Department @relation(fields: [departmentId], references: [id])
+  defaultShift   Shift      @relation(fields: [defaultShiftId], references: [id])
+  lead           Employee?  @relation("TeamLead", fields: [leadEmployeeId], references: [id])
+  members        Employee[] @relation("TeamMembers")
+  channels       Channel[]
+  goals          Goal[]
+
+  @@map("teams")
+}
+
+model Position {
+  id        Int        @id @default(autoincrement())
+  title     String
+  level     String
+  employees Employee[]
+
+  @@map("positions")
+}
+
+model Employee {
+  id                    Int                       @id @default(autoincrement())
+  employeeNo            String                    @unique @map("employee_no")
+  firstName             String                    @map("first_name")
+  lastName              String                    @map("last_name")
+  workEmail             String                    @unique @map("work_email")
+  teamId                Int                       @map("team_id")
+  positionId            Int                       @map("position_id")
+  managerId             Int?                      @map("manager_id")
+  employmentType        String                    @map("employment_type")
+  hireDate              DateTime                  @map("hire_date") @db.Date
+  endDate               DateTime?                 @map("end_date") @db.Date
+  status                String
+  monthlySalary         Decimal                   @map("monthly_salary") @db.Decimal(12, 2)
+  team                  Team                      @relation("TeamMembers", fields: [teamId], references: [id])
+  position              Position                  @relation(fields: [positionId], references: [id])
+  manager               Employee?                 @relation("Manager", fields: [managerId], references: [id])
+  reports               Employee[]                @relation("Manager")
+  leadOf                Team[]                    @relation("TeamLead")
+  personalInfo          EmployeePersonalInfo?
+  emergencyContacts     EmergencyContact[]
+  user                  User?
+  shiftAssignments      ShiftAssignment[]
+  attendanceLogs        AttendanceLog[]
+  leaveBalances         LeaveBalance[]
+  leaveRequests         LeaveRequest[]            @relation("LeaveRequester")
+  leaveReviews          LeaveRequest[]            @relation("LeaveReviewer")
+  overtimeRequests      OvertimeRequest[]         @relation("OvertimeRequester")
+  overtimeReviews       OvertimeRequest[]         @relation("OvertimeReviewer")
+  payslips              Payslip[]
+  channelMemberships    ChannelMember[]
+  messages              Message[]
+  restrictedEvents      RestrictedMessageEvent[]
+  idlePeriods           IdlePeriod[]
+  appUsage              AppUsage[]
+  goals                 Goal[]
+
+  @@map("employees")
+}
+
+model EmployeePersonalInfo {
+  employeeId        Int      @id @map("employee_id")
+  birthDate         DateTime @map("birth_date") @db.Date
+  sex               String
+  civilStatus       String   @map("civil_status")
+  mobileNumber      String   @map("mobile_number")
+  personalEmail     String   @map("personal_email")
+  homeAddress       String   @map("home_address")
+  sssNumber         String   @map("sss_number")
+  philhealthNumber  String   @map("philhealth_number")
+  pagibigNumber     String   @map("pagibig_number")
+  tin               String
+  bankName          String   @map("bank_name")
+  bankAccountNumber String   @map("bank_account_number")
+  employee          Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("employee_personal_info")
+}
+
+model EmergencyContact {
+  id           Int      @id @default(autoincrement())
+  employeeId   Int      @map("employee_id")
+  name         String
+  relationship String
+  mobileNumber String   @map("mobile_number")
+  employee     Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("emergency_contacts")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  employeeId   Int       @unique @map("employee_id")
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         String
+  isActive     Boolean   @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+
+  @@map("users")
+}
+
+model Shift {
+  id           Int               @id @default(autoincrement())
+  code         String            @unique
+  name         String
+  startTime    DateTime          @map("start_time") @db.Time(0)
+  endTime      DateTime          @map("end_time") @db.Time(0)
+  breakStart   DateTime          @map("break_start") @db.Time(0)
+  breakMinutes Int               @map("break_minutes")
+  paidHours    Int               @map("paid_hours")
+  teams        Team[]
+  assignments  ShiftAssignment[]
+
+  @@map("shifts")
+}
+
+model ShiftAssignment {
+  id            Int       @id @default(autoincrement())
+  employeeId    Int       @map("employee_id")
+  shiftId       Int       @map("shift_id")
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  restDays      Int[]     @map("rest_days") @db.SmallInt
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  shift         Shift     @relation(fields: [shiftId], references: [id])
+
+  @@map("shift_assignments")
+}
+
+model AttendanceLog {
+  id         Int       @id @default(autoincrement())
+  employeeId Int       @map("employee_id")
+  shiftDate  DateTime  @map("shift_date") @db.Date
+  timeIn     DateTime  @map("time_in") @db.Timestamptz(6)
+  timeOut    DateTime? @map("time_out") @db.Timestamptz(6)
+  source     String
+  employee   Employee  @relation(fields: [employeeId], references: [id])
+
+  @@map("attendance_logs")
+}
+
+model Holiday {
+  id          Int      @id @default(autoincrement())
+  holidayDate DateTime @unique @map("holiday_date") @db.Date
+  name        String
+  type        String
+
+  @@map("holidays")
+}
+
+model LeaveType {
+  id          Int            @id @default(autoincrement())
+  code        String         @unique
+  name        String
+  isPaid      Boolean        @map("is_paid")
+  daysPerYear Int            @map("days_per_year")
+  balances    LeaveBalance[]
+  requests    LeaveRequest[]
+
+  @@map("leave_types")
+}
+
+model LeaveBalance {
+  id           Int       @id @default(autoincrement())
+  employeeId   Int       @map("employee_id")
+  leaveTypeId  Int       @map("leave_type_id")
+  year         Int
+  entitledDays Int       @map("entitled_days")
+  usedDays     Int       @map("used_days")
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@map("leave_balances")
+}
+
+model LeaveRequest {
+  id          Int       @id @default(autoincrement())
+  employeeId  Int       @map("employee_id")
+  leaveTypeId Int       @map("leave_type_id")
+  startDate   DateTime  @map("start_date") @db.Date
+  endDate     DateTime  @map("end_date") @db.Date
+  days        Int
+  reason      String
+  status      String
+  reviewedBy  Int?      @map("reviewed_by")
+  reviewedAt  DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  employee    Employee  @relation("LeaveRequester", fields: [employeeId], references: [id])
+  reviewer    Employee? @relation("LeaveReviewer", fields: [reviewedBy], references: [id])
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@map("leave_requests")
+}
+
+model OvertimeRequest {
+  id         Int       @id @default(autoincrement())
+  employeeId Int       @map("employee_id")
+  shiftDate  DateTime  @map("shift_date") @db.Date
+  startAt    DateTime  @map("start_at") @db.Timestamptz(6)
+  endAt      DateTime  @map("end_at") @db.Timestamptz(6)
+  reason     String
+  status     String
+  reviewedBy Int?      @map("reviewed_by")
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  employee   Employee  @relation("OvertimeRequester", fields: [employeeId], references: [id])
+  reviewer   Employee? @relation("OvertimeReviewer", fields: [reviewedBy], references: [id])
+
+  @@map("overtime_requests")
+}
+
+model PayPeriod {
+  id        Int       @id @default(autoincrement())
+  startDate DateTime  @map("start_date") @db.Date
+  endDate   DateTime  @map("end_date") @db.Date
+  payDate   DateTime  @map("pay_date") @db.Date
+  status    String
+  payslips  Payslip[]
+
+  @@map("pay_periods")
+}
+
+model PayrollSetting {
+  id          Int    @id @default(autoincrement())
+  key         String @unique
+  value       Json   @db.JsonB
+  description String
+
+  @@map("payroll_settings")
+}
+
+model Payslip {
+  id                     Int       @id @default(autoincrement())
+  employeeId             Int       @map("employee_id")
+  payPeriodId            Int       @map("pay_period_id")
+  basicPay               Decimal   @map("basic_pay") @db.Decimal(12, 2)
+  overtimePay            Decimal   @map("overtime_pay") @db.Decimal(12, 2)
+  nightPremium           Decimal   @map("night_premium") @db.Decimal(12, 2)
+  holidayPay             Decimal   @map("holiday_pay") @db.Decimal(12, 2)
+  lateUndertimeDeduction Decimal   @map("late_undertime_deduction") @db.Decimal(12, 2)
+  absenceDeduction       Decimal   @map("absence_deduction") @db.Decimal(12, 2)
+  grossPay               Decimal   @map("gross_pay") @db.Decimal(12, 2)
+  sss                    Decimal   @db.Decimal(12, 2)
+  philhealth             Decimal   @db.Decimal(12, 2)
+  pagibig                Decimal   @db.Decimal(12, 2)
+  withholdingTax         Decimal   @map("withholding_tax") @db.Decimal(12, 2)
+  netPay                 Decimal   @map("net_pay") @db.Decimal(12, 2)
+  lateMinutes            Int       @map("late_minutes")
+  undertimeMinutes       Int       @map("undertime_minutes")
+  absentDays             Int       @map("absent_days")
+  overtimeMinutes        Int       @map("overtime_minutes")
+  nightMinutes           Int       @map("night_minutes")
+  holidayMinutes         Int       @map("holiday_minutes")
+  reviewDays             Int       @map("review_days")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  employee               Employee  @relation(fields: [employeeId], references: [id])
+  payPeriod              PayPeriod @relation(fields: [payPeriodId], references: [id])
+
+  @@unique([employeeId, payPeriodId])
+  @@map("payslips")
+}
+
+model Channel {
+  id               Int                      @id @default(autoincrement())
+  name             String                   @unique
+  kind             String
+  teamId           Int?                     @map("team_id")
+  departmentId     Int?                     @map("department_id")
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  team             Team?                    @relation(fields: [teamId], references: [id])
+  department       Department?              @relation(fields: [departmentId], references: [id])
+  members          ChannelMember[]
+  messages         Message[]
+  restrictedEvents RestrictedMessageEvent[]
+
+  @@map("channels")
+}
+
+model ChannelMember {
+  channelId  Int      @map("channel_id")
+  employeeId Int      @map("employee_id")
+  joinedAt   DateTime @map("joined_at") @db.Timestamptz(6)
+  channel    Channel  @relation(fields: [channelId], references: [id])
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@id([channelId, employeeId])
+  @@map("channel_members")
+}
+
+model Message {
+  id               Int                      @id @default(autoincrement())
+  channelId        Int                      @map("channel_id")
+  senderId         Int                      @map("sender_id")
+  sentAt           DateTime                 @map("sent_at") @db.Timestamptz(6)
+  body             String
+  replyToId        Int?                     @map("reply_to_id")
+  editedAt         DateTime?                @map("edited_at") @db.Timestamptz(6)
+  deletedAt        DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  channel          Channel                  @relation(fields: [channelId], references: [id])
+  sender           Employee                 @relation(fields: [senderId], references: [id])
+  replyTo          Message?                 @relation("Replies", fields: [replyToId], references: [id])
+  replies          Message[]                @relation("Replies")
+  restrictedEvents RestrictedMessageEvent[]
+
+  @@map("messages")
+}
+
+model RestrictedMessageEvent {
+  id            Int      @id @default(autoincrement())
+  messageId     Int?     @map("message_id")
+  channelId     Int      @map("channel_id")
+  senderId      Int      @map("sender_id")
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
+  rule          String
+  severity      String
+  action        String
+  maskedPreview String?  @map("masked_preview")
+  message       Message? @relation(fields: [messageId], references: [id])
+  channel       Channel  @relation(fields: [channelId], references: [id])
+  sender        Employee @relation(fields: [senderId], references: [id])
+
+  @@map("restricted_message_events")
+}
+
+model IdlePeriod {
+  id         Int      @id @default(autoincrement())
+  employeeId Int      @map("employee_id")
+  startedAt  DateTime @map("started_at") @db.Timestamptz(6)
+  endedAt    DateTime @map("ended_at") @db.Timestamptz(6)
+  reason     String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("idle_periods")
+}
+
+model AppUsage {
+  id              Int      @id @default(autoincrement())
+  employeeId      Int      @map("employee_id")
+  startedAt       DateTime @map("started_at") @db.Timestamptz(6)
+  durationSeconds Int      @map("duration_seconds")
+  appName         String   @map("app_name")
+  domain          String?
+  category        String
+  employee        Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("app_usage")
+}
+
+model KpiMetric {
+  id             Int     @id @default(autoincrement())
+  code           String  @unique
+  name           String
+  unit           String
+  higherIsBetter Boolean @map("higher_is_better")
+  definition     String
+  goals          Goal[]
+
+  @@map("kpi_metrics")
+}
+
+model Goal {
+  id          Int       @id @default(autoincrement())
+  kpiMetricId Int       @map("kpi_metric_id")
+  month       DateTime  @db.Date
+  employeeId  Int?      @map("employee_id")
+  teamId      Int?      @map("team_id")
+  target      Decimal   @db.Decimal(10, 2)
+  kpiMetric   KpiMetric @relation(fields: [kpiMetricId], references: [id])
+  employee    Employee? @relation(fields: [employeeId], references: [id])
+  team        Team?     @relation(fields: [teamId], references: [id])
+
+  @@map("goals")
+}

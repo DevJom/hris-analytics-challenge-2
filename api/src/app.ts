@@ -1,0 +1,26 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { authRouter } from './routes/auth.js';
+import { employeesRouter } from './routes/employees.js';
+import { healthRouter } from './routes/health.js';
+import { payrollRouter } from './routes/payroll.js';
+
+export function createApp() {
+  const app = express();
+  app.use(express.json());
+
+  app.use(healthRouter);
+  app.use(authRouter);
+  app.use(employeesRouter);
+  app.use(payrollRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'Not found.' });
+  });
+
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ error: 'Something went wrong.' });
+  });
+
+  return app;
+}

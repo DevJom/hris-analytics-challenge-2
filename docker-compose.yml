@@ -1,0 +1,25 @@
+name: hris-challenge
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: hris
+      POSTGRES_PASSWORD: hris_password
+      POSTGRES_DB: hris
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db:/seed:ro
+
+  api:
+    build: ./api
+    env_file: ./api/.env
+    ports:
+      - "4000:4000"
+    depends_on:
+      - db
+
+volumes:
+  pgdata:

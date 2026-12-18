@@ -1,0 +1,8 @@
+{
+  "name": "hris-analytics-challenge",
+  "private": true,
+  "scripts": {
+    "db:load": "docker compose exec -T db sh /seed/load.sh",
+    "db:check": "docker compose exec -T db sh /seed/check.sh"
+  }
+}
