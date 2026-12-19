@@ -1,50 +1,69 @@
-import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { ApiError, api } from '@/lib/api';
-import { fullName, roleLabel } from '@/lib/format';
-import { logout } from '../login/actions';
-
-interface Me {
-  email: string;
-  role: string;
-  employee: { firstName: string; lastName: string; employeeNo: string };
-}
+import { Bell, ChevronDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { getViewer } from '@/lib/page-data';
+import { fullName, initials, roleLabel } from '@/lib/format';
+import { AppNav } from './app-nav';
+import { LoadFailure } from './load-failure';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  let me: Me;
-  try {
-    me = await api<Me>('/auth/me');
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) redirect('/login');
-    throw err;
+  const me = await getViewer();
+  if (!me?.employee || !me.role) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background p-4">
+        <section className="w-full max-w-md rounded-xl border bg-card shadow-sm">
+          <h1 className="border-b py-4 text-center font-semibold text-brand-deep">Kalinaw HRIS</h1>
+          <LoadFailure />
+        </section>
+      </main>
+    );
   }
 
+  const name = fullName(me.employee);
+  const role = roleLabel(me.role);
+  const panel = 'fixed inset-auto top-[4.5rem] right-3 m-0 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border bg-card p-5 text-sm text-card-foreground shadow-lg sm:right-6';
+
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
-          <span className="font-semibold text-teal-700">Kalinaw HRIS</span>
-          <nav className="flex gap-4 text-sm">
-            <Link href="/employees" className="text-slate-700 hover:text-teal-700">
-              Employees
-            </Link>
-            <Link href="/dashboard" className="text-slate-700 hover:text-teal-700">
-              Dashboard
-            </Link>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-slate-600">
-              {fullName(me.employee)} · {roleLabel(me.role)}
-            </span>
-            <form action={logout}>
-              <button type="submit" className="rounded-md border border-slate-300 px-3 py-1 hover:bg-slate-100">
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--bar-height)_1fr] bg-background text-foreground [--bar-height:4.25rem] lg:grid-cols-[auto_minmax(0,1fr)]">
+      <AppNav>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 cursor-pointer rounded-full"
+          aria-label="Notifications"
+          popoverTarget="notifications"
+        >
+          <Bell aria-hidden="true" className="size-[22px]" />
+        </Button>
+        <section id="notifications" popover="auto" aria-labelledby="notifications-title" className={panel}>
+          <h2 id="notifications-title" className="text-base font-semibold">Notifications</h2>
+          <p className="mt-2 text-muted-foreground">No notifications yet.</p>
+        </section>
+
+        <span aria-hidden="true" className="mx-1 h-7 border-l border-input sm:mx-3" />
+        <button
+          type="button"
+          popoverTarget="profile"
+          aria-label={`Profile for ${name}`}
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl p-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
+        >
+          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-teal-100 text-sm font-semibold text-teal-900 sm:size-10">
+            {initials(me.employee)}
+          </span>
+          <span className="hidden max-w-52 sm:block">
+            <span className="block truncate text-sm font-semibold">{name}</span>
+            <span className="block text-xs text-muted-foreground">{role}</span>
+          </span>
+          <ChevronDown aria-hidden="true" className="ml-1 hidden size-4 sm:block" />
+        </button>
+        <section id="profile" popover="auto" aria-label="Your profile" className={panel}>
+          <h2 className="text-base font-semibold wrap-anywhere">{name}</h2>
+          <p className="mt-1 text-muted-foreground">{role}</p>
+          <p className="mt-4 border-t pt-3">Employee ID <span className="float-right font-medium">{me.employee.employeeNo}</span></p>
+        </section>
+      </AppNav>
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
+        {children}
+      </main>
     </div>
   );
 }

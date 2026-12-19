@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../db.js';
-import { requireAuth } from '../lib/auth.js';
+import { currentUser, requireAuth } from '../lib/auth.js';
 import { dayKey, daysInRange, isDay } from '../lib/dates.js';
 
 export const employeesRouter = Router();
@@ -25,6 +25,28 @@ employeesRouter.get('/employees', async (req, res) => {
     orderBy: { employeeNo: 'asc' },
   });
   res.json({ data: employees, total: employees.length });
+});
+
+employeesRouter.get('/employees/export', async (_req, res) => {
+  // Check current access even if the role changed since the session began.
+  const user = await prisma.user.findUnique({
+    where: { id: currentUser(res).userId },
+    select: { role: true, isActive: true },
+  });
+  if (!user?.isActive || (user.role !== 'admin' && user.role !== 'hr')) {
+    res.status(403).json({ error: 'Only HR and admins can export the employee directory.' });
+    return;
+  }
+
+  const data = await prisma.employee.findMany({
+    select: {
+      employeeNo: true, firstName: true, lastName: true, workEmail: true, status: true,
+      team: { select: { name: true } },
+      position: { select: { title: true } },
+    },
+    orderBy: { employeeNo: 'asc' },
+  });
+  res.set('Cache-Control', 'private, no-store').json({ data });
 });
 
 employeesRouter.get('/employees/:id', async (req, res) => {
