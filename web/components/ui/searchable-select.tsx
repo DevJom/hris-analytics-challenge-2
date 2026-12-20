@@ -6,7 +6,7 @@ import { Check, ChevronDown, Search } from 'lucide-react';
 interface SearchableSelectProps {
   name: string;
   label: string;
-  allLabel: string;
+  allLabel?: string;
   searchLabel: string;
   choices: string[];
   value: string;
@@ -19,8 +19,8 @@ export function SearchableSelect({
   return (
     <Combobox.Root
       name={name}
-      items={['', ...choices]}
-      itemToStringLabel={(item) => item || allLabel}
+      items={allLabel ? ['', ...choices] : choices}
+      itemToStringLabel={(item) => item || allLabel || ''}
       value={value}
       onValueChange={(item) => onChange(item ?? '')}
       autoHighlight

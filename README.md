@@ -115,6 +115,24 @@ An explicit month with no targets shows an empty view. Team leads and HR can exp
 authorized member results. Admin sees team summaries and their own personal results.
 See [goal calculations and access](docs/metrics.md) for the rules and API examples.
 
+### Payroll
+
+Sign in as HR or Admin and open **Payroll** in the sidebar. The [payroll page](http://localhost:3000/payroll) uses **synthetic fixtures** for all 12 periods while [issue #1](https://github.com/DevJom/hris-analytics-challenge-2/issues/1) is pending. The numbers are for UI testing only. Do not use these exports for payments.
+
+Choose a **Pay period** to see its **Status** and **Payday**. Payday falls five calendar days after the period ends. Hover over or select the information icon beside Payday for an explanation.
+
+Search by name or employee ID, or filter by team and position. Use the page numbers to jump between pages or the arrows on smaller screens. Choose 10, 25 or 50 employees per page.
+
+**Needs review** counts employees with missing clock-outs in the current results. Select the tab, then open a flagged payslip to see how many shifts need checking and how payroll treats those days. The current data provides counts only. On small screens, open a payslip for the full pay breakdown.
+
+Select an employee to open their payslip. **Previous** and **Next** follow the filtered and sorted list across pages. Choose **Print payslip** (the printer icon on phones) to print the current employee's payslip or select **Save as PDF** in your browser. Turn off browser headers and footers if you want to omit the URL and print date. Press Escape or use the close button to return to the table.
+
+The cards, period total and **Export CSV** always cover the whole selected period, including employees outside the current results. A green plus sign marks overtime pay in the table and extra earnings on the payslip, including night premiums and holiday pay. Zero amounts stay neutral.
+
+The table shows contributions and withholding tax as a red, negative amount in **Deductions**. The summary card and CSV show the positive amount deducted. The payslip shows attendance deductions separately because they already reduce gross pay.
+
+[Desktop screenshot](docs/screenshots/payroll.png) · [Mobile screenshot](docs/screenshots/payroll-mobile.png) · [Payslip screenshot](docs/screenshots/payroll-payslip.png) · [Mobile payslip](docs/screenshots/payroll-payslip-mobile.png) · [Print layout](docs/screenshots/payroll-print.png)
+
 ## API
 
 The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an `Authorization: Bearer <token>` header.
