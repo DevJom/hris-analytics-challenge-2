@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { summarizeGoals, type GoalMember } from '@/lib/goals';
+import { defaultGoalListFilters, filterGoalMembers, summarizeGoals, type GoalMember } from '@/lib/goals';
 import { cn } from '@/lib/utils';
 import { GoalBreakdownSection, GoalProgress } from './goal-breakdown-section';
+import { GoalListFilterBar } from './goal-list-filters';
 import styles from './goals.module.css';
 
 function GoalMemberRow({ member, index }: { member: GoalMember; index: number }) {
@@ -44,7 +45,7 @@ function GoalMemberRow({ member, index }: { member: GoalMember; index: number })
   return <details ref={detail} className={styles['member-item']}>
     <summary onClick={toggle}>
       <span className={cn(styles.avatar, styles[`tone-${index % 4}`])} aria-hidden="true">{initials[0]}{initials.length > 1 ? initials[initials.length - 1] : ''}</span>
-      <span className={styles['member-identity']}><strong>{member.name}</strong><span>{member.position || member.employeeNo}</span></span>
+      <span className={styles['member-identity']}><strong>{member.name}{member.isTeamLead && <span className={styles['leader-label']}>Team lead</span>}</strong><span>{member.position || member.employeeNo}</span></span>
       <span className={styles['member-score']}>{counts.total ? <><strong>{counts.on_track} of {counts.total}</strong> on track</> : 'No goals'}</span>
       <span className={styles['member-progress']}><GoalProgress goals={member.goals} compact /></span>
       <ChevronDown aria-hidden="true" className={styles['member-chevron']} />
@@ -54,8 +55,11 @@ function GoalMemberRow({ member, index }: { member: GoalMember; index: number })
 }
 
 export function GoalMemberList({ members, teamName }: { members: GoalMember[]; teamName: string }) {
+  const [filters, setFilters] = useState(defaultGoalListFilters);
+  const visibleMembers = filterGoalMembers(members, filters.query, filters.status, filters.sort);
   return <section className={cn(styles.panel, styles['members-panel'])} aria-labelledby="goal-members-heading">
-    <div className={styles['section-heading']}><div><h2 id="goal-members-heading">Member performance</h2><p>Individual results within {teamName}. Expand a member to see their goals.</p></div><span className={styles['section-count']}>{members.length} members</span></div>
-    <div className={styles['member-list']}>{members.length ? members.map((member, index) => <GoalMemberRow member={member} index={index} key={member.employeeNo} />) : <p className={styles['members-empty']}>No member goals for this month.</p>}</div>
+    <div className={styles['section-heading']}><div><h2 id="goal-members-heading">Member performance</h2><p>Individual results within {teamName}. Expand a member to see their goals.</p></div><span className={styles['section-count']} role="status">{filters.query.trim() || filters.status !== 'all' ? `${visibleMembers.length} of ${members.length}` : members.length} members</span></div>
+    {members.length > 0 && <div className={styles['member-search']}><GoalListFilterBar id="goal-member-search" label="Search members by name" value={filters} onChange={setFilters} controls="goal-member-results" members /></div>}
+    <div id="goal-member-results" className={styles['member-list']}>{visibleMembers.length ? visibleMembers.map((member, index) => <GoalMemberRow member={member} index={index} key={member.employeeNo} />) : <p className={styles['members-empty']}>{members.length ? 'No members match your filters.' : 'No member goals for this month.'}</p>}</div>
   </section>;
 }
