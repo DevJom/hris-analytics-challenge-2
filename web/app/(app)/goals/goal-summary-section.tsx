@@ -17,7 +17,7 @@ function statContext(metric: typeof goalMetrics[number], team: boolean, goal?: G
   return metric.higherIsBetter ? 'Higher is better' : 'Lower is better';
 }
 
-export function GoalSummarySection({ title, description, initials, identity, goals, team = false, teams, controls, notice }: {
+export function GoalSummarySection({ title, description, initials, identity, goals, team = false, teams, controls, notice, lead }: {
   title: string;
   description: string;
   initials?: string;
@@ -27,6 +27,7 @@ export function GoalSummarySection({ title, description, initials, identity, goa
   teams?: GoalTeam[];
   controls: ReactNode;
   notice?: ReactNode;
+  lead?: ReactNode;
 }) {
   const allGoals = teams ? teams.flatMap(team => team.goals) : goals;
   const counts = summarizeGoals(allGoals);
@@ -37,7 +38,7 @@ export function GoalSummarySection({ title, description, initials, identity, goa
       <span>{counts.total ? `${counts.on_track} of ${counts.total} on track` : 'No results available'}</span>
     </div>
     <div className={styles['overview-content']}>
-      <div className={styles['overview-head']}><div><h2 id="goal-summary-heading">{title}</h2><p>{description}</p></div>{controls}</div>
+      <div className={styles['overview-head']}><div><h2 id="goal-summary-heading">{title}</h2><p>{description}</p>{lead}</div>{controls}</div>
       {notice ?? <>
       <div className={styles['overview-stats']}>
         {goalMetrics.map(metric => {

@@ -118,6 +118,13 @@
 .team-card-avatar { width: 46px; height: 46px; border-radius: 13px; font-size: 16px; }
 .team-card-heading strong { display: block; color: var(--goal-deep); font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
 .team-department { display: block; color: var(--muted-foreground); font-size: 12px; margin-top: 3px; }
+.team-lead { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted-foreground); }
+.team-lead strong { color: var(--goal-deep); font-weight: 600; overflow-wrap: anywhere; }
+.team-lead svg { width: 14px; height: 14px; color: var(--goal-teal); }
+.team-card > .team-lead { margin-top: 14px; }
+.team-lead + .team-card-body { padding-top: 4px; }
+.team-card:has(.team-lead) { min-height: 286px; }
+.team-lead ~ .quick-metrics { top: auto; bottom: 72px; }
 .team-card-body { display: flex; flex-direction: column; padding-top: 18px; transition: opacity .28s ease,transform .4s cubic-bezier(.4,0,.2,1); }
 .team-card-members { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 13px; }.team-card-members svg { width: 14px; height: 14px; }
 .team-card-total { display: block; color: var(--muted-foreground); font-size: 13px; margin-top: 10px; }.team-card-total strong { color: var(--goal-deep); font-size: 40px; font-weight: 550; line-height: 1.2; letter-spacing: -1.5px; margin-right: 3px; }
@@ -153,6 +160,9 @@
 }
 @media(max-width:1250px) { .overview-panel { grid-template-columns: 125px minmax(0,1fr); gap: 20px; padding: 22px; }.overview-avatar { width: 87px; height: 87px; font-size: 32px; }.overview-identity { padding-right: 18px; }.overview-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }.team-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.member-progress { display: none; } }
 @media(max-width:640px) {
+  .team-card:has(.team-lead) { height: auto; min-height: 290px; }
+  .team-card > .team-lead { font-size: 12px; flex-wrap: wrap; row-gap: 0; }
+  .team-card:has(.team-lead) .team-card-body { padding-bottom: 16px; }
   .actual-value,.target-value { overflow-wrap: anywhere; }
   .list-filters { display: grid; grid-template-columns: minmax(0,1fr); align-items: stretch; }.list-filter-field select { font-size: 16px; }
   .member-search { padding: 0 16px 16px; }.list-search { max-width: none; }.list-search input { font-size: 16px; }

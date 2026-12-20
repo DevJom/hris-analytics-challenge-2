@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -9,6 +9,10 @@ import {
 } from '../lib/goals';
 import { GoalBreakdownSection, GoalSkeleton } from '../app/(app)/goals/goal-breakdown-section';
 import { GoalMemberList } from '../app/(app)/goals/goal-member-list';
+import { GoalSummarySection } from '../app/(app)/goals/goal-summary-section';
+import { GoalWorkspace } from '../app/(app)/goals/goal-workspace';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
 const viewer: GoalViewer = { employeeNo: 'SYN-001', name: 'Sample Agent', initials: 'SA', role: 'employee' };
 const attendance: GoalResult = { metric: 'attendance_rate', actual: 95, target: 95, status: 'on_track', attendance: { workedDays: 19, expectedDays: 20 } };
@@ -157,6 +161,34 @@ describe('Goals frontend', () => {
   it('does not show a mismatched personal record', () => {
     expect(personalGoalResults(data, viewer)).toEqual([attendance, late, missing]);
     expect(personalGoalResults(data, { ...viewer, employeeNo: 'SYN-OTHER' })).toEqual([]);
+  });
+
+  function workspace(role: GoalViewer['role'], teamId: number | null, view: 'self' | 'team' = 'team') {
+    const teams = [
+      { ...data.teams[0], members: [members[1], members[0]] },
+      { ...data.teams[1], members: [{ ...members[2], position: 'Team lead' }] },
+    ];
+    return renderToStaticMarkup(createElement(GoalWorkspace, {
+      viewer: { ...viewer, role }, initialFilters: { month: data.month, view, teamId },
+      result: { state: 'ready', data: { ...data, teams } },
+    }));
+  }
+
+  it.each(['hr', 'team_lead'] as const)('identifies the assigned lead on cards and in the %s overview', role => {
+    const cards = workspace(role, null);
+    expect(cards).toContain('Zara Cruz');
+    expect(cards).not.toContain('Bea Reyes');
+    expect(cards).not.toContain('Ana Peña');
+    const overview = workspace(role, 10).split('data-goal-results')[0];
+    expect(overview).toContain('Team lead');
+    expect(overview).toContain('Zara Cruz');
+    expect(workspace(role, 20).split('data-goal-results')[0]).not.toContain('Ana Peña');
+    expect(workspace(role, 10, 'self')).not.toContain('Zara Cruz');
+  });
+
+  it.each(['admin', 'employee'] as const)('keeps team lead names out of the %s view', role => {
+    expect(workspace(role, null)).not.toContain('Zara Cruz');
+    expect(workspace(role, 10)).not.toContain('Zara Cruz');
   });
 
   it('limits team selection to the list supplied by the server, including multi-team leads', () => {
