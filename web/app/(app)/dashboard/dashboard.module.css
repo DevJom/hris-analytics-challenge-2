@@ -1,0 +1,9 @@
+main:has(> .dashboard) {
+  padding-block: clamp(1rem, 3vh, 2rem);
+}
+
+@media (64rem <= width < 84rem) {
+  main:has(> .dashboard) {
+    padding-inline: 1rem;
+  }
+}

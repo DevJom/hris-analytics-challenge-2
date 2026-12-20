@@ -153,6 +153,14 @@ Select **Employee**, **Team**, or **Position** to sort alphabetically. Select it
 
 The shadcn/ui components live in `web/components/ui`. The theme lives in `web/app/globals.css`, and the registry configuration is in `web/components.json`. [shadcn/ui documentation](https://ui.shadcn.com/docs/components)
 
+## Dashboard
+
+Sign in and open [Dashboard](http://localhost:3000/dashboard). The first view shows November 2026, the last month in the supplied dataset. Choose a month or **All 6 months** to update immediately. For a custom range, enter inclusive dates in Manila time and choose **Apply dates**. **Cancel** discards edits. Trends use days for up to 62 days and months for longer ranges, up to 366 days. Use the chart selector to change metrics and the arrow keys to inspect points.
+
+HR and Admin see all teams, leads see the teams they supervise, and employees see their own activity. Choose a department when multiple departments are available. Select a team and then an employee to view their trends. The arrow beside the heading returns you to the row you opened, keeping your search, sort order, department and dates. Searching or sorting the table leaves the charts unchanged.
+
+The cards and chart show totals for the current selection. The team table shows restricted messages and restricted app minutes **per member**. A dash indicates no qualifying replies. See the [dashboard API](docs/dashboard-api.md) and [frontend verification](docs/dashboard-ui.md) for definitions and screenshots.
+
 ## Goals
 
 Open **Goals** after signing in. The first visit selects the latest month with a visible target
