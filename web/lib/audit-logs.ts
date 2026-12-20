@@ -42,13 +42,17 @@ export function auditClock(value: string): string {
   return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', timeStyle: 'medium' }).format(new Date(value));
 }
 
-export function auditFilterError(params: Record<string, string>): string {
+export function auditFilterIssue(params: Record<string, string>): { field: 'search' | 'dates'; message: string } | null {
   const search = params.search?.trim();
-  if (search && (!/^[1-9]\d*$/.test(search) || search.length > 32 || !Number.isSafeInteger(Number(search)))) return 'Enter a positive numeric viewer or employee ID.';
+  if (search && (!/^[1-9]\d*$/.test(search) || search.length > 32 || !Number.isSafeInteger(Number(search)))) return { field: 'search', message: 'Enter a positive numeric viewer or employee ID.' };
   const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
-  if ((params.dateFrom && !validDate(params.dateFrom)) || (params.dateTo && !validDate(params.dateTo))) return 'Enter a valid date range.';
-  if (params.dateFrom && params.dateTo && params.dateFrom > params.dateTo) return 'End date must be on or after start date.';
-  return '';
+  if ((params.dateFrom && !validDate(params.dateFrom)) || (params.dateTo && !validDate(params.dateTo))) return { field: 'dates', message: 'Enter a valid date range.' };
+  if (params.dateFrom && params.dateTo && params.dateFrom > params.dateTo) return { field: 'dates', message: 'End date must be on or after start date.' };
+  return null;
+}
+
+export function auditFilterError(params: Record<string, string>): string {
+  return auditFilterIssue(params)?.message ?? '';
 }
 
 export function auditDatePreset(preset: 'today' | 'week' | 'all', now: Date): { dateFrom: string; dateTo: string } {

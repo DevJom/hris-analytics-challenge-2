@@ -112,7 +112,7 @@ export function AppNav({ children, payroll, auditLogs }: { children?: React.Reac
           <Menu aria-hidden="true" className="size-6" />
         </Button>
         <Link
-          href="/employees"
+          href="/dashboard"
           className="mr-auto ml-1 flex items-center gap-2 rounded-md font-bold tracking-tight text-slate-950 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-4 sm:gap-2.5 sm:text-[22px]"
         >
           <Image src="/icon.svg" alt="" width={40} height={40} unoptimized className="size-8 sm:size-10" />

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { auditClock, auditDate, auditDatePreset, auditFilterError, auditHref, auditTime } from '../lib/audit-logs';
+import { auditClock, auditDate, auditDatePreset, auditFilterError, auditFilterIssue, auditHref, auditTime } from '../lib/audit-logs';
 import { ApiError } from '../lib/api';
 import AuditLogsPage from '../app/(app)/audit-logs/page';
 import { AppNav } from '../app/(app)/app-nav';
@@ -32,6 +32,7 @@ describe('audit dashboard', () => {
     const other = renderToStaticMarkup(createElement(AppNav, { payroll: false, auditLogs: false }, null));
     expect(admin).toContain('Audit Logs');
     expect(admin).toContain('aria-current="page"');
+    expect(admin).toMatch(/href="\/dashboard"[^>]*>[\s\S]*?Kalinaw HRIS<\/span>/);
     expect(other).not.toContain('Audit Logs');
   });
   it.each(['hr', 'team_lead', 'employee'])('redirects direct %s navigation before loading audit data', async role => {
@@ -105,6 +106,13 @@ describe('audit dashboard', () => {
     expect(auditFilterError({ dateFrom: '2026-12-21', dateTo: '2026-12-20' })).toContain('End date');
     for (const dateFrom of ['2026-02-30', '2026-13-01', '2026-2-01', 'unknown']) expect(auditFilterError({ dateFrom })).toContain('valid date range');
     expect(auditFilterError({ dateTo: '2026-12-20' })).toBe('');
+  });
+  it('associates validation feedback with the failing field and clears it after correction', () => {
+    expect(auditFilterIssue({ search: 'abc' })).toEqual({ field: 'search', message: 'Enter a positive numeric viewer or employee ID.' });
+    expect(auditFilterIssue({ search: '1', dateFrom: '2026-12-21', dateTo: '2026-12-20' }))
+      .toEqual({ field: 'dates', message: 'End date must be on or after start date.' });
+    expect(auditFilterIssue({ dateFrom: '2026-02-30' })?.field).toBe('dates');
+    expect(auditFilterIssue({ search: '1', dateFrom: '2026-12-20', dateTo: '2026-12-21' })).toBeNull();
   });
   it('forms Today and inclusive seven-day presets in Manila across day and year boundaries', () => {
     const boundary = new Date('2026-12-19T16:00:00Z');

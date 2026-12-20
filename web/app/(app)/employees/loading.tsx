@@ -11,7 +11,7 @@ export default function EmployeesLoading() {
       <EmployeeSearch
         search="" pageSize={DEFAULT_EMPLOYEE_PAGE_SIZE} options={{}} teams={[]} positions={[]} canExport={false}
       />
-      <Table aria-busy="true" aria-label="Employee directory">
+      <Table aria-busy="true" aria-label="Employee directory" className="text-[13px] leading-5 [&_thead]:text-sm">
         <DirectoryTableHeader loading />
         <TableBody>
           <EmployeeSkeletonRows count={DEFAULT_EMPLOYEE_PAGE_SIZE} />

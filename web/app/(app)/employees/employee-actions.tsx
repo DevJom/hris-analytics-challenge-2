@@ -25,9 +25,9 @@ export function EmployeeActions({ name, email, children }: EmployeeActionsProps)
         size="icon"
         popoverTarget={id}
         aria-label={`Actions for ${name}`}
-        className="size-10 cursor-pointer rounded-full text-brand-deep"
+        className="size-9 cursor-pointer rounded-full text-brand-deep"
       >
-        <Ellipsis aria-hidden="true" className="size-5" />
+        <Ellipsis aria-hidden="true" className="size-4" />
       </Button>
       <div
         ref={actions}

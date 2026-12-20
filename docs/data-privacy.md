@@ -196,11 +196,18 @@ pagination, refresh and read-only details. It has no mutation or export action.
 
 The audit page follows the Employees/Payroll card and table styling. Filters live
 inside the Access history panel. ID search waits 250 ms after typing (Enter applies
-immediately), while role, activity, access tabs and date changes apply immediately
-through server navigation. Filtering searches the full authorized history, not just
+immediately), while role, activity and access tabs apply immediately through server
+navigation. Typed dates apply on leaving the field or pressing Enter, so editing a
+year does not issue intermediate searches. Date shortcuts apply immediately.
+Filtering searches the full authorized history, not just
 the displayed page. Invalid numeric or date drafts show inline feedback without
 requesting invalid filters. Clear filters restores all access, roles and dates,
 newest-first sorting and page 1, while keeping the selected page size.
+Refresh cancels queued search work, discards invalid drafts and reloads the applied
+URL filters. Date validation marks and describes the date inputs, while ID errors
+mark the search input. Sorting and pagination remain focusable while loading and
+ignore duplicate activation. When a page-boundary control becomes disabled, focus
+moves to an available pagination control without returning to the page start.
 
 The UI initially requests 10 rows. The API's default remains 20 and its supported
 sizes remain 10, 20, 50 and 100. The footer reuses the shared numbered pagination
@@ -210,7 +217,7 @@ Summary cards show the API's filtered totals. Access tabs omit counts because th
 API does not return unfiltered access totals alongside a filtered response.
 
 Viewer ID and role share one cell with a decorative avatar. IDs remain numeric
-identifiers rather than employee names. The details arrow opens the existing
+identifiers rather than employee names. The Details button and arrow open the existing
 centered, read-only dialog, matching Employees, and retains all eight metadata
 fields including the original string audit ID and endpoint. Closing returns focus
 to its trigger. No API, schema, access policy or privacy transformation changes are
@@ -256,6 +263,57 @@ protected payload. Invalid encrypted data results in a generic API error;
 neither the response nor the migration script prints protected values or keys.
 
 ## Testing
+
+### Audit interaction regressions
+
+The follow-up UI review identified date requests during typing, stale validation
+after Refresh, incomplete Dashboard entry redirects, focus loss during navigation
+and date errors attributed to ID search. The fixes cover the audit controls,
+pagination, shared logo, home route and validated-session login redirect. API
+authorization and disclosure recording remain unchanged.
+
+`web/test/audit-logs.test.ts` includes field-specific validation and the logo's
+Dashboard destination. `web/test/session-recovery.test.ts` checks home routing and
+all four roles' authenticated login redirects while retaining rejected-session
+and outage coverage. The existing login tests cover successful form submission.
+
+`web/test/audit-interactions.browser.mjs` is a separate automated browser check,
+not part of the Node-only Vitest suite. It requires Node 22, the running web/API,
+the original disposable synthetic dataset with multiple audit pages, and a local
+Chromium debugging endpoint at `http://127.0.0.1:9224`. Launch Chromium with a
+disposable profile and `--remote-debugging-port=9224` if needed. The script creates
+and closes its own tab. It does not reload data, alter audit records or print
+session tokens. Do not point it at real employee data.
+
+From the repository root in PowerShell:
+
+```powershell
+$env:AUDIT_TEST_PASSWORD = '<password for the original synthetic sample accounts>'
+node web/test/audit-interactions.browser.mjs
+Remove-Item Env:AUDIT_TEST_PASSWORD
+```
+
+Optional `AUDIT_WEB_ORIGIN`, `AUDIT_API_ORIGIN`, `AUDIT_BROWSER_ORIGIN`,
+`AUDIT_TEST_ADMIN` and `AUDIT_TEST_HR` environment values override the local
+defaults and original sample emails. The checks exercise actual React events and
+server navigation: live combined filters, reset, invalid search recovery, pending
+debounce cancellation, partially typed years, date commit and validation,
+keyboard sorting/pagination including page boundaries, delayed navigation focus,
+Dashboard entry points, mobile overflow and non-Admin denial.
+
+Codex assisted with this follow-up after the request to address all six review
+findings. The initial browser Enter simulation omitted the native carriage-return
+text, preventing native button activation. That checker error was corrected
+without adding special keyboard handlers to the application. An unsupported
+`aria-invalid` attribute on the date trigger was also corrected after linting.
+
+Follow-up results: both packages passed lint and type checking, all 513 API tests
+and 198 web tests passed, and all eight automated browser regression scenarios
+passed, including the first-page focus boundary and a delayed server navigation.
+The package commands are listed below. The browser script is included so these
+interaction checks can be repeated independently of the local preview tools.
+
+### Package checks
 
 Run unit and route tests from the repository root:
 

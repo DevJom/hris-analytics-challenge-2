@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_COOKIE } from '../lib/constants';
 import { proxy } from '../proxy';
+import Home from '../app/page';
+
+vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`Redirect ${path}`); } }));
 
 function request(path: string, signedIn = true) {
   const req = new NextRequest('http://localhost:3000' + path);
@@ -12,6 +15,9 @@ function request(path: string, signedIn = true) {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('sign-in redirects', () => {
+  it('opens Dashboard from the home address', () => {
+    expect(() => Home()).toThrow('Redirect /dashboard');
+  });
   it('allows sign-in and clears a rejected cookie instead of returning to Employees', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 401 })));
     const response = await proxy(request('/login'));
@@ -20,14 +26,14 @@ describe('sign-in redirects', () => {
     expect(response.cookies.get(SESSION_COOKIE)?.expires).toEqual(new Date(0));
   });
 
-  it('validates a session before sending a signed-in visitor back to Employees', async () => {
-    const fetchMe = vi.fn().mockResolvedValue(Response.json({ role: 'employee' }));
+  it.each(['employee', 'team_lead', 'hr', 'admin'])('validates a %s session before returning to Dashboard', async role => {
+    const fetchMe = vi.fn().mockResolvedValue(Response.json({ role }));
     vi.stubGlobal('fetch', fetchMe);
     const response = await proxy(request('/login'));
     expect(fetchMe).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/me$/), expect.objectContaining({
       cache: 'no-store', headers: expect.objectContaining({ Authorization: 'Bearer demo-session' }),
     }));
-    expect(response.headers.get('location')).toBe('http://localhost:3000/employees');
+    expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard');
     expect(response.cookies.has(SESSION_COOKIE)).toBe(false);
   });
 

@@ -13,6 +13,7 @@
 .search input{height:40px;border-radius:8px;padding-left:37px;font-size:13px}
 .date-button{display:flex;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;text-align:left}.date-button svg{width:15px;height:15px;flex-shrink:0}.date-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.date-button svg:last-child{margin-left:auto;width:12px}
 .date-popover{position:fixed;inset:0;margin:auto;width:320px;max-width:calc(100vw - 32px);padding:17px;border:1px solid var(--input);border-radius:13px;background:var(--card);color:var(--foreground);box-shadow:0 10px 35px #143c4e24}
+.date-button[data-invalid=true]{border-color:var(--destructive)}
 @supports(position-area:bottom){.date-popover{inset:auto;margin:0;position-area:bottom span-left;position-try-fallbacks:flip-block;translate:0 6px}}
 .date-shortcuts{display:flex;gap:6px;margin:12px 0 16px}.date-shortcuts button{padding:5px 8px;border:1px solid var(--input);border-radius:6px;font-size:12px;background:var(--muted);color:var(--color-brand-teal)}
 .date-inputs{display:grid;grid-template-columns:1fr 1fr;gap:9px}.date-inputs label{display:grid;gap:5px;font-size:11px;color:var(--muted-foreground)}.date-inputs input{font-size:12px;padding-inline:6px}
