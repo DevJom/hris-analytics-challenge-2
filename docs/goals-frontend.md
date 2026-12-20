@@ -6,6 +6,8 @@ tools remain local.
 
 ## Connected page
 
+Review screenshots (synthetic data, identities masked): [personal goals](screenshots/goals-personal.png), [team cards](screenshots/goals-teams.png), and [selected team](screenshots/goals-team.png).
+
 M4 connected the page to `GET /goals` via the server-side `pageData` helper.
 The first visit opens the latest visible goal month. An explicit month stays selected
 even when empty. The month selector lists months with visible targets. Empty links
