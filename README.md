@@ -138,6 +138,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /employees/export` | Returns the work directory fields for CSV export to active HR and Admin accounts |
 | `GET /employees/:id` | One employee |
 | `GET /employees/:id/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` | Messages sent and idle minutes per day |
+| `GET /dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD` | [Team and person summaries, trends, filters and access](docs/dashboard-api.md) |
 | `GET /payroll/preview?employeeId=&periodId=` | Pay for one employee and one pay period |
 
 ## Everyday commands

@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { authRouter } from './routes/auth.js';
+import { dashboardRouter } from './routes/dashboard.js';
 import { employeesRouter } from './routes/employees.js';
 import { healthRouter } from './routes/health.js';
 import { payrollRouter } from './routes/payroll.js';
@@ -10,6 +11,7 @@ export function createApp() {
 
   app.use(healthRouter);
   app.use(authRouter);
+  app.use(dashboardRouter);
   app.use(employeesRouter);
   app.use(payrollRouter);
 
