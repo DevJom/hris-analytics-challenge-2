@@ -36,7 +36,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     path: '/',
     maxAge: 8 * 60 * 60,
   });
-  redirect('/employees');
+  redirect('/dashboard');
 }
 
 export async function logout() {

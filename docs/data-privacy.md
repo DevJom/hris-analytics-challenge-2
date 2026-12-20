@@ -194,6 +194,59 @@ a single employee list request can produce many rows. Denied attempts and
 unique API requests are not represented. The dashboard offers search, filters,
 pagination, refresh and read-only details. It has no mutation or export action.
 
+The audit page follows the Employees/Payroll card and table styling. Filters live
+inside the Access history panel. ID search waits 250 ms after typing (Enter applies
+immediately), while role, activity, access tabs and date changes apply immediately
+through server navigation. Filtering searches the full authorized history, not just
+the displayed page. Invalid numeric or date drafts show inline feedback without
+requesting invalid filters. Clear filters restores all access, roles and dates,
+newest-first sorting and page 1, while keeping the selected page size.
+
+The UI initially requests 10 rows. The API's default remains 20 and its supported
+sizes remain 10, 20, 50 and 100. The footer reuses the shared numbered pagination
+with the count and per-page selector on the left. Clicking Date & time reverses
+chronological order. Today and Last 7 days use Manila dates, inclusive of today.
+Summary cards show the API's filtered totals. Access tabs omit counts because the
+API does not return unfiltered access totals alongside a filtered response.
+
+Viewer ID and role share one cell with a decorative avatar. IDs remain numeric
+identifiers rather than employee names. The details arrow opens the existing
+centered, read-only dialog, matching Employees, and retains all eight metadata
+fields including the original string audit ID and endpoint. Closing returns focus
+to its trigger. No API, schema, access policy or privacy transformation changes are
+part of this presentation update. The standalone preview's side drawer was not
+ported because the integrated page already shares the app's dialog convention.
+
+Audit presentation verification used Node 22 through the local `.tools/dev.cmd`
+wrapper. Both packages passed lint and type checks. The complete API suite passed
+513 tests across 17 files, and the web suite passed 193 tests across 13 files.
+The focused `web/test/audit-logs.test.ts` run passed all 15 cases, including
+filter forwarding, invalid IDs and dates, Manila date boundaries, empty states,
+access denial and string audit IDs. Commands run from the repository root:
+
+```sh
+npm --prefix web test -- test/audit-logs.test.ts
+npm --prefix api run lint
+npm --prefix api run typecheck
+npm --prefix api test
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix web test
+```
+
+Eight browser scenarios passed against the running app and synthetic sample
+accounts: initial layout, pagination and page sizes, live ID/role filtering and
+reset, access tabs, date shortcuts and sorting, dialog keyboard/focus behavior,
+390 px mobile overflow, and HR denial at both page and API. Local screenshots
+are in `.tools/audit-integration-evidence/` and are excluded from commits.
+Codex assisted with the scoped React/CSS changes, tests and browser verification.
+The material request was to apply the approved audit preview using the existing
+Employees table and Payroll cards, retaining viewer avatars and left alignment.
+An initial browser selector quoting error was corrected in the local checker.
+The first API type check encountered an outdated generated Prisma client; running
+the existing API postinstall script regenerated it, after which type checking and
+the API suite passed. No API source or schema change was needed.
+
 After successful serialization, the employee route awaits a single audit
 insert for a detail view or one batch insert for all displayed personal
 records in a list. Only records included in the response are counted. Denied
