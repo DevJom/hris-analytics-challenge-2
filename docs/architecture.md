@@ -21,7 +21,15 @@
 - `src/routes/` has one file per group of endpoints.
 - `src/lib/auth.ts` signs and checks sign-in tokens (JSON Web Tokens). `requireAuth` protects a route and puts the user in `res.locals.user`.
 - `src/lib/dates.ts` has date helpers.
-- `src/payroll/` has the pay preview: `preview.ts` loads the data and `calculator.ts` does the math.
+- `src/payroll/` holds the pay code:
+  - `types.ts`: the shared contracts.
+  - `money.ts`: exact centavo math, rounded half up.
+  - `calculator.ts`: the pure pay rules. It makes no database calls.
+  - `days.ts`: the shift-date schedule for each employee.
+  - `settings.ts`: reads `payroll_settings` and fails closed on bad values.
+  - `summary.ts`: loads one period for every eligible employee in a fixed number of queries.
+  - `preview.ts`: pay for one employee, using the same loader.
+  - `reconcile.ts`: compares calculated pay with stored payslips. The scripts in `api/scripts/` use it.
 - `prisma/schema.prisma` describes every table. `npm install` runs `prisma generate`, which writes the typed client to `src/generated/` (not committed).
 - Tests are in `test/` and use Vitest.
 
