@@ -1,7 +1,7 @@
 import { getDirectoryResults, type DirectoryEmployee, type DirectoryParams } from './employee-directory';
 import { fullName } from './format';
 
-function csvCell(value: string) {
+export function csvCell(value: string) {
   // Quoting handles delimiters, but spreadsheet apps can still interpret formulas.
   const text = /^\s*[=+@-]/.test(value) ? "'" + value : value;
   return '"' + text.replaceAll('"', '""') + '"';
