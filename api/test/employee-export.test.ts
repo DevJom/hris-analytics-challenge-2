@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../src/app.js';
 import { signToken, type Role } from '../src/lib/auth.js';
 
+process.env.JWT_SECRET = 'test-only-jwt-secret';
+
 const { findUser, findEmployees } = vi.hoisted(() => ({ findUser: vi.fn(), findEmployees: vi.fn() }));
 vi.mock('../src/db.js', () => ({
   prisma: { user: { findUnique: findUser }, employee: { findMany: findEmployees } },

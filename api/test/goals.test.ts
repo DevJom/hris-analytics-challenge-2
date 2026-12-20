@@ -5,6 +5,8 @@ import { createApp } from '../src/app.js';
 import { signToken } from '../src/lib/auth.js';
 import { assessGoals, calculateMetrics } from '../src/goals/metrics.js';
 
+process.env.JWT_SECRET = 'test-only-jwt-secret';
+
 const row = {
   workedDays: 2, expectedDays: 4, lateDays: 1, replies: 3, replySeconds: 90,
   clockSeconds: 64800, idleSeconds: 7200, restrictedMessages: 4,
