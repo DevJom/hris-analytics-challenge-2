@@ -29,6 +29,10 @@ These ports must be free: `5433` (database), `4000` (API) and `3000` (web).
 
 ## Set up
 
+Employee personal information needs a dedicated encryption key. Compose also
+needs separate database and JWT secrets. Create them in step 1 below. See [Employee Data Privacy](#employee-data-privacy)
+for upgrade and reload instructions.
+
 Clone your fork first. Run every command from the repo's root folder unless a step says otherwise.
 
 1. Copy the example settings files:
@@ -36,15 +40,16 @@ Clone your fork first. Run every command from the repo's root folder unless a st
    ```sh
    cp .env.example .env
    cp api/.env.example api/.env
+   node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='api/.env';let s=fs.readFileSync(p,'utf8');for(const name of ['PERSONAL_INFO_ENCRYPTION_KEY','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('base64');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
+   node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='.env';let s=fs.readFileSync(p,'utf8');for(const name of ['POSTGRES_PASSWORD','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('hex');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
    ```
 
-   Generate two different random values with Node.js; run the command twice:
-
-   ```sh
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-   ```
-
-   Put one value in `POSTGRES_PASSWORD` and the other in `JWT_SECRET` in the root `.env` file. Keep both `.env` files private; Git ignores them. Compose supplies the database password to PostgreSQL, builds the API's database URL, and passes the JWT secret at runtime. The API and migration service also read additional runtime keys from `api/.env`. For running the API directly on your machine, set `JWT_SECRET` in `api/.env`.
+   The commands write missing random values without displaying or replacing
+   existing values. Keep both files private. For an existing `pgdata` volume,
+   `POSTGRES_PASSWORD` must match the password used to initialize it; do not
+   generate a different value for that volume. Compose supplies the database
+   URL and JWT secret at runtime. A direct local API run uses values in
+   `api/.env`. Preserve the encryption key across restarts and upgrades.
 
 2. Start the database, migration job and API. The first run downloads and builds images, so it takes a few minutes. The migration job waits for PostgreSQL to report ready; the API waits for migrations to complete successfully.
 
@@ -61,9 +66,8 @@ Clone your fork first. Run every command from the repo's root folder unless a st
 
    You should see `{"status":"ok","database":"ok"}`.
 
-4. Load the data. This takes less than a minute.
-
-   **This empties the database tables before loading. Run it only for a fresh or disposable database; skip it when keeping existing data.**
+4. Load the synthetic data only into a fresh or disposable database. This
+   empties the seed tables; skip it when keeping existing data.
 
    ```sh
    npm run db:load
@@ -85,6 +89,113 @@ Clone your fork first. Run every command from the repo's root folder unless a st
    ```
 
 7. Open <http://localhost:3000> and sign in with a test account below.
+
+## Employee Data Privacy
+
+The `employee_personal_info` table protects twelve fields: birth date, sex,
+civil status, mobile number, personal email, home address, SSS number,
+PhilHealth number, Pag-IBIG number, TIN, bank name and bank account number.
+Employee IDs and relationships remain unchanged. Work directory fields such as
+employee number, name, team, position and work email remain ordinary directory
+data. Employee list and detail responses omit emergency contacts and salary.
+
+Each personal field uses Node.js AES-256-GCM with a fresh random 12-byte IV and
+a 16-byte authentication tag. Stored text has a versioned `v1` envelope. The
+dedicated `PERSONAL_INFO_ENCRYPTION_KEY` must be canonical Base64 encoding of
+exactly 32 random bytes. `JWT_SECRET` is also required for authentication and
+must contain at least 32 bytes from a separate random value. Neither has a
+hardcoded fallback. Compose reads `JWT_SECRET` from the ignored root `.env` and
+`PERSONAL_INFO_ENCRYPTION_KEY` from ignored `api/.env`. Keep secure backups
+outside Git. Losing or changing the encryption key makes existing records
+unreadable.
+For a new installation, use the commands in [Set up](#set-up). They write
+missing values without printing or replacing existing values.
+
+Docker Compose passes `api/.env` to the API container, overrides its database
+URL and JWT secret from the root `.env`, and mounts the compressed seed files
+read-only. On a **fresh disposable database**, these root commands
+build and start the services, load encrypted personal records with the other
+synthetic data, and check the loaded rows:
+
+```sh
+docker compose up -d --build
+npm run db:load
+npm run db:check
+```
+
+`npm run db:load` checks the encryption key before emptying the seed tables.
+It imports the other CSV files through PostgreSQL, then imports personal CSV
+records through the API encryption utility. It is destructive for seed tables;
+**never use it to upgrade an existing database you need to keep**. The audit
+table is outside the seed truncation list and has no cascading foreign keys.
+
+For an **existing populated database**, preserve its data and encryption key.
+Update the application and run these root commands without `db:load`:
+
+```sh
+docker compose up -d db
+docker compose up -d --build api
+```
+
+The one-shot `migrate` service runs `prisma migrate deploy` before the API
+starts. The API then converts any plaintext personal rows in one database transaction, verifies
+round trips, and starts listening only after conversion succeeds. Encrypted
+rows are authenticated and left unchanged. An interruption rolls the
+transaction back; restart the API with the same key to retry. For a local API
+connected to an already migrated database, the explicit conversion command is
+`npm --prefix api run db:migrate-personal-info`. Configure `api/.env` with a
+reachable `DATABASE_URL` first. Do not run a database reset or seed reload to
+recover a failed upgrade.
+
+| Signed-in role | Personal information access |
+|---|---|
+| HR | Full records for every employee |
+| Admin | Masked records for every employee, including self |
+| Team lead | Masked records for members of teams they currently lead; full own record; none outside those teams |
+| Employee | Full own record; none for other employees |
+
+The API checks the current active account and team relationships in the
+database. A denied personal view still returns permitted work directory data.
+Masked fields never return the encrypted database value: for example, a
+synthetic mobile `09123456789` becomes `*******6789`, and a birth date becomes
+`****-**-**`. Short or malformed values are fully redacted. Every displayed
+full or masked personal record creates a row in `personal_info_audit_logs`
+before the response is sent. The row contains viewer user ID, subject employee
+ID, role, access level, endpoint and timestamp, without personal values. If an
+audit write fails, the protected response is withheld. The HR/Admin directory
+export contains work fields only and creates no personal view audit entry.
+
+Active administrators can open **Audit Logs** in the sidebar to review these
+disclosures. The page supports exact viewer or employee ID search, role,
+access, activity and Manila date filters, plus pagination and read-only
+details. A list request can create several disclosure rows. Audit history
+does not count denied attempts or unique requests. See the
+[audit dashboard details](docs/data-privacy.md#audit-logs-dashboard).
+
+Run the backend checks from the root:
+
+```sh
+npm --prefix api test -- test/personal-info.test.ts
+npm --prefix api test
+npm --prefix api run lint
+npm --prefix api run typecheck
+```
+
+The separate database suites use `npm --prefix api run test:privacy-database`
+and `npm --prefix api run test:privacy-api`. They require explicitly named,
+isolated disposable PostgreSQL databases; see [data privacy testing](docs/data-privacy.md#testing)
+before running them. For schema validation, run `cd api` followed by
+`npx prisma validate`.
+
+If Compose reports a missing `JWT_SECRET` or `POSTGRES_PASSWORD`, configure
+the root `.env`; for a direct API run, configure `api/.env`. If startup reports
+a personal information migration failure, check that the original key is still configured and that
+the database has the new migrations.
+If `db:load` fails after emptying tables, rerun it only against that disposable
+database after fixing the cause. A failed key, decryption or audit operation
+never returns plaintext or ciphertext through the employee API. See the
+[technical privacy documentation](docs/data-privacy.md) and
+[M5 verification report](docs/m5-verification.md) for details.
 
 ### Docker implementation and verification
 
@@ -117,7 +228,7 @@ Deployment assumptions and remaining checks:
 
 - Set `POSTGRES_PASSWORD` and `JWT_SECRET` in the private root `.env`. For an existing `pgdata` volume, `POSTGRES_PASSWORD` must match the password used to initialize that volume. Supply secrets through the deployment platform's secret mechanism outside local development.
 - `npm run db:load` empties tables before reloading data. Do not run it against a database whose existing data must be retained.
-- An independent fresh-checkout setup walkthrough by M1 and the configuration review by M5 are still pending.
+- An independent fresh-checkout setup walkthrough by M1 remains pending.
 - A dependency audit reported three high-severity findings involving `effect`. The suggested automatic remediation downgraded Prisma, so it was not applied; recheck and resolve this before production deployment.
 
 ## Test accounts
@@ -208,6 +319,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /employees?search=` | Lists employees. `search` matches name, employee number or email |
 | `GET /employees/export` | Returns the work directory fields for CSV export to active HR and Admin accounts |
 | `GET /employees/:id` | One employee |
+| `GET /audit-logs` | Active Admin only. Filtered, paginated disclosure records and four summary counts |
 | `GET /employees/:id/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` | Messages sent and idle minutes per day |
 | `GET /dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD` | [Team and person summaries, trends, filters and access](docs/dashboard-api.md) |
 | `GET /payroll/preview?employeeId=&periodId=` | Pay for one employee and one pay period |
@@ -219,7 +331,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 
 Only active HR and admin users can call it. The role is checked in the database on every call, not only in the token.
 
-Provide a private, deployment-specific `JWT_SECRET` through runtime configuration before making the API accessible to other users. Use the starter's default key only for local development with synthetic data.
+Provide a private, deployment-specific `JWT_SECRET` through runtime configuration. The API has no default signing key.
 
 Amounts are pesos, written as JSON numbers rounded to two decimals. Each pay line is worked out in whole centavos and rounded once, half up, to the nearest centavo. Gross, taxable and net pay are sums of those rounded lines. Minutes and days are whole numbers.
 
@@ -398,6 +510,8 @@ Or run `docker compose exec db psql -U hris -d hris`.
 - [Payroll rules](docs/payroll-rules.md): how pay is calculated.
 - [Metrics](docs/metrics.md): how each goal metric is measured.
 - [Architecture](docs/architecture.md): how the parts fit together.
+- [Employee data privacy](docs/data-privacy.md): encryption, migration, access and audit rules.
+- [M5 verification](docs/m5-verification.md): observed checks and remaining gaps.
 - [Contributing](CONTRIBUTING.md): branches, commits and pull requests.
 
 ## Time zone

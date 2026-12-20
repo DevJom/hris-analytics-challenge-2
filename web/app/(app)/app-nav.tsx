@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, LogOut, Menu, Target, UsersRound, Wallet, X } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LogOut, Menu, Target, UsersRound, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { logout } from '../login/actions';
@@ -14,11 +14,12 @@ const links = [
   { href: '/employees', label: 'Employees', icon: UsersRound },
   { href: '/goals', label: 'Goals', icon: Target },
   { href: '/payroll', label: 'Payroll', icon: Wallet },
+  { href: '/audit-logs', label: 'Audit Logs', icon: ClipboardList },
 ];
 
 const sidebarTheme = 'bg-linear-to-b from-brand-teal to-brand-deep text-brand-foreground';
 
-function Sidebar({ payroll, collapsed = false, onNavigate }: { payroll: boolean; collapsed?: boolean; onNavigate?: () => void }) {
+function Sidebar({ payroll, auditLogs, collapsed = false, onNavigate }: { payroll: boolean; auditLogs: boolean; collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const item = cn(
     'flex h-11 w-full items-center gap-3 rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal-200 focus-visible:ring-offset-2 focus-visible:ring-offset-teal-950 lg:h-10',
@@ -40,6 +41,7 @@ function Sidebar({ payroll, collapsed = false, onNavigate }: { payroll: boolean;
         )}
         {links.map(({ href, label, icon: Icon }) => {
           if (href === '/payroll' && !payroll) return null;
+          if (href === '/audit-logs' && !auditLogs) return null;
           const active = pathname === href;
           return (
             <Link
@@ -72,7 +74,7 @@ function Sidebar({ payroll, collapsed = false, onNavigate }: { payroll: boolean;
   );
 }
 
-export function AppNav({ children, payroll }: { children: React.ReactNode; payroll: boolean }) {
+export function AppNav({ children, payroll, auditLogs }: { children?: React.ReactNode; payroll: boolean; auditLogs: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const closeDrawer = () => drawer.current?.close();
@@ -127,7 +129,7 @@ export function AppNav({ children, payroll }: { children: React.ReactNode; payro
           collapsed ? 'w-16' : 'w-64',
         )}
       >
-        <Sidebar payroll={payroll} collapsed={collapsed} />
+        <Sidebar payroll={payroll} auditLogs={auditLogs} collapsed={collapsed} />
       </aside>
 
       <dialog
@@ -145,7 +147,7 @@ export function AppNav({ children, payroll }: { children: React.ReactNode; payro
           <span className="font-semibold tracking-tight">Kalinaw HRIS</span>
         </div>
         <div className="h-[calc(100%-var(--bar-height))] overflow-y-auto overscroll-contain">
-          <Sidebar payroll={payroll} onNavigate={closeDrawer} />
+          <Sidebar payroll={payroll} auditLogs={auditLogs} onNavigate={closeDrawer} />
         </div>
       </dialog>
     </>

@@ -84,7 +84,7 @@ model Employee {
 
 model EmployeePersonalInfo {
   employeeId        Int      @id @map("employee_id")
-  birthDate         DateTime @map("birth_date") @db.Date
+  birthDate         String   @map("birth_date")
   sex               String
   civilStatus       String   @map("civil_status")
   mobileNumber      String   @map("mobile_number")
@@ -96,9 +96,27 @@ model EmployeePersonalInfo {
   tin               String
   bankName          String   @map("bank_name")
   bankAccountNumber String   @map("bank_account_number")
+  isEncrypted       Boolean  @default(false) @map("is_encrypted")
   employee          Employee @relation(fields: [employeeId], references: [id])
 
   @@map("employee_personal_info")
+}
+
+// Historical identity snapshots stay valid after a user or employee is removed.
+// Deliberately omit foreign keys so seed reloads cannot cascade into this table.
+model PersonalInfoAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  viewerId    Int      @map("viewer_id")
+  employeeId  Int      @map("employee_id")
+  viewerRole  String   @map("viewer_role")
+  accessLevel String   @map("access_level")
+  endpoint    String
+  accessedAt  DateTime @default(now()) @map("accessed_at") @db.Timestamptz(6)
+
+  @@index([viewerId, accessedAt])
+  @@index([employeeId, accessedAt])
+  @@index([accessedAt])
+  @@map("personal_info_audit_logs")
 }
 
 model EmergencyContact {

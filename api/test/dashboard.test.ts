@@ -4,8 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp } from '../src/app.js';
 import { signToken } from '../src/lib/auth.js';
 
-process.env.JWT_SECRET = 'test-only-jwt-secret';
-
 const { account, roster, query } = vi.hoisted(() => ({
   account: vi.fn(), roster: vi.fn(), query: vi.fn(),
 }));

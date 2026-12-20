@@ -12,6 +12,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:database": "vitest run --config vitest.database.config.ts",
+    "db:migrate-personal-info": "tsx src/scripts/migrate-personal-info.ts",
+    "db:import-personal-info": "tsx src/scripts/import-personal-info.ts",
+    "test:privacy-database": "vitest run --config vitest.privacy-database.config.ts",
+    "test:privacy-api": "vitest run --config vitest.privacy-api.config.ts",
     "payroll:reconcile-offline": "tsx scripts/reconcile-offline.ts",
     "payroll:check": "tsx scripts/payroll-check.ts"
   },

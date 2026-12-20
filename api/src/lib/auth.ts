@@ -11,27 +11,27 @@ export interface SessionUser {
 
 const TOKEN_TTL = '8h';
 
-function jwtSecret(): string {
+/** Authentication must not fall back to a token-signing key known from source code. */
+export function validateJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error('JWT_SECRET is required.');
-  }
+  if (!secret) throw new Error('JWT_SECRET is required.');
+  if (Buffer.byteLength(secret, 'utf8') < 32) throw new Error('JWT_SECRET must be at least 32 bytes.');
   return secret;
 }
 
 export function assertAuthConfig(): void {
-  jwtSecret();
+  validateJwtSecret();
 }
 
 export function signToken(user: SessionUser): string {
-  return jwt.sign({ employeeId: user.employeeId, role: user.role }, jwtSecret(), {
+  return jwt.sign({ employeeId: user.employeeId, role: user.role }, validateJwtSecret(), {
     subject: String(user.userId),
     expiresIn: TOKEN_TTL,
   });
 }
 
 export function verifyToken(token: string): SessionUser {
-  const payload = jwt.verify(token, jwtSecret()) as jwt.JwtPayload;
+  const payload = jwt.verify(token, validateJwtSecret()) as jwt.JwtPayload;
   return { userId: Number(payload.sub), employeeId: payload.employeeId, role: payload.role };
 }
 

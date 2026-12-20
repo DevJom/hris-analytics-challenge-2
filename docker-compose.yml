@@ -24,6 +24,8 @@ services:
       context: ./api
       target: runtime
     env_file: ./api/.env
+    volumes:
+      - ./db/data:/seed-data:ro
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://hris:${POSTGRES_PASSWORD:?Set_POSTGRES_PASSWORD_in_.env}@db:5432/hris
