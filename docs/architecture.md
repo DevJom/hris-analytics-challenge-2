@@ -22,7 +22,15 @@
 - `src/lib/auth.ts` signs and checks sign-in tokens (JSON Web Tokens). `requireAuth` protects a route and puts the user in `res.locals.user`.
 - `GET /employees/export` checks the account's current role and active status before querying employees. Only HR and Admin users can request the export data. Prisma selects the employee number, name, team name, position title, work email and status.
 - `src/lib/dates.ts` has date helpers.
-- `src/payroll/` has the pay preview: `preview.ts` loads the data and `calculator.ts` does the math.
+- `src/payroll/` holds the pay code:
+  - `types.ts`: the shared contracts.
+  - `money.ts`: exact centavo math, rounded half up.
+  - `calculator.ts`: the pure pay rules. It makes no database calls.
+  - `days.ts`: the shift-date schedule for each employee.
+  - `settings.ts`: reads `payroll_settings` and fails closed on bad values.
+  - `summary.ts`: loads one period for every eligible employee in a fixed number of queries.
+  - `preview.ts`: pay for one employee, using the same loader.
+  - `reconcile.ts`: compares calculated pay with stored payslips. The scripts in `api/scripts/` use it.
 - `prisma/schema.prisma` describes every table. `npm install` runs `prisma generate`, which writes the typed client to `src/generated/` (not committed).
 - Tests are in `test/` and use Vitest.
 
@@ -42,12 +50,14 @@
 - The Employees route uses `loading.tsx` for its initial ten skeleton rows. `EmployeeNavigation` tracks the latest action. Page and row limit changes show skeletons after 300 ms. A search or filter change cancels the timer and keeps the existing table visible. Skeletons respect reduced motion.
 - The Employees server action requests export data only on demand. It uses the directory's search, filters and sort before pagination. The CSV writer quotes cells, escapes embedded quotes and prefixes formula-like text with an apostrophe. The browser downloads the result as UTF-8 with a byte order mark.
 - The server counts matching employees by status before applying the optional `status=active` or `status=resigned` filter and pagination. The profile dialog reuses the displayed work fields. The raw API records stay on the server.
-- The Payroll page and CSV server action each check the viewer's current role through `/auth/me`. HR and Admin can open the page. Other roles return to Employees and cannot export. The single-employee preview API keeps its existing permissions.
+- The Payroll page and export server action each check the viewer's current role through `/auth/me`. HR and Admin can open the page. Other roles return to Employees and cannot export. The single-employee preview API keeps its existing permissions.
 - Employees and Payroll share the numbered page controls in `components/ui/pagination.tsx`. Directory links retain their URLs. Payroll changes pages locally within the selected period.
 - The open payslip dialog renders directly under the document body. Print styles isolate the selected payslip, hide interactive controls and add the company logo, period and payday. The browser handles printing and PDF output locally.
-- The review tab counts employees with positive `reviewDays` after search and filters. The payslip shows the employee's count and the [missing clock-out rule](payroll-rules.md#missing-time-out). If available, supply `reviewDates` as Manila shift dates in YYYY-MM-DD format. The UI shows dates only when all are valid, fall within the period and the distinct count matches `reviewDays`. The fixtures contain counts only.
-- Payroll uses `lib/payroll-fixtures.ts` on the server for both reads. The optional `period` query parameter selects a period by ID and defaults to the latest one. Only the selected period's rows go to the browser. The payslip dialog follows the filtered order across pages. Filtering changes the table, while the summary and export cover the entire period. The display uses integer centavos and whole minutes. The CSV stores money in numeric pesos. Its filename and rows do not identify the source, so keep these files out of payment workflows.
-- For [issue #1](https://github.com/DevJom/hris-analytics-challenge-2/issues/1) integration, replace the fixture source for both reads with authenticated requests through `lib/api.ts`. Confirm amount and attendance units, enforce active HR/Admin access in Express and verify closed periods against payslips before using exports for payments. An API failure must never substitute fixture records.
+- The Payroll page and export action call `lib/payroll-data.ts` on the server. The optional `period` query selects one of the 12 documented periods, defaulting to November 16–30. There is no period-list endpoint. The picker follows the supplied calendar and the selected status comes from the API.
+- The loader requests `/payroll/summary?periodId=…` and `/employees/export` in parallel through `lib/api.ts`. It matches employee numbers to current team and position labels, even for historical periods. Only eligible summary rows go to the browser. Work email and directory status stay on the server.
+- The loader restores integer centavos from pesos and whole minutes from two-decimal hours, excluding overtime. It checks employee counts, period dates, pay totals and each row's net amount. Failed or inconsistent responses show a retry option and block export. Synthetic rows live only in tests.
+- The Status filter's **Needs review** option counts employees with positive `reviewDays` after search, team and position filters. It is independent of the pay period's open or closed status. The API gives a count without dates or reasons, so the payslip describes possible causes. Filtering affects the table and payslip navigation. The summary cards and both exports cover the full period.
+- The export action defaults to CSV. For XLSX it loads ExcelJS on the server and returns workbook bytes in memory. Employee fields remain literal text. Pay amounts are numeric pesos, with formula totals cached from integer centavos. Filtering in Excel keeps the whole-period totals.
 - Tests are in `test/` and use Vitest.
 
 ## Roles

@@ -1,22 +1,4 @@
-import type { PayPeriod, Payslip } from './payroll';
-
-// Server-side fixtures for issue #2 until the period summary API in #1 is available.
-const months = ['June', 'July', 'August', 'September', 'October', 'November'];
-const isoDate = (date: Date) => date.toISOString().slice(0, 10);
-
-export const periods: PayPeriod[] = Array.from({ length: 12 }, (_, index): PayPeriod => {
-  const month = 5 + Math.floor(index / 2);
-  const first = index % 2 === 0 ? 1 : 16;
-  const end = first === 1 ? new Date(Date.UTC(2026, month, 15)) : new Date(Date.UTC(2026, month + 1, 0));
-  return {
-    id: index + 1,
-    start: isoDate(new Date(Date.UTC(2026, month, first))),
-    end: isoDate(end),
-    payday: isoDate(new Date(end.getTime() + 5 * 86400000)),
-    status: index < 8 ? 'closed' : 'open',
-    label: months[month - 5] + ' ' + first + '–' + end.getUTCDate() + ', 2026',
-  };
-}).reverse();
+import type { PayPeriod, Payslip } from '../lib/payroll';
 
 const firstNames = ['Maya', 'Luis', 'Aurélie', 'Rafa', 'Nina', 'Sam', 'Ari', 'Tala', 'Nico', 'Cora'];
 const lastNames = ['Rivera', 'Vega', 'Santos', 'Cruz', 'Tan', 'Reyes', 'Dizon', 'Garcia', 'Ocampo', 'Flores'];

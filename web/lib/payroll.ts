@@ -49,7 +49,7 @@ export const pesos = (centavos: number) => currency.format(centavos / 100);
 export const deductions = (row: Payslip) => row.sss + row.philhealth + row.pagibig + row.withholdingTax;
 
 export function reviewReason(days: number) {
-  return days + (days === 1 ? ' missing clock-out' : ' missing clock-outs');
+  return days + (days === 1 ? ' flagged day' : ' flagged days');
 }
 
 export function reviewDates(row: Payslip, period: PayPeriod) {
