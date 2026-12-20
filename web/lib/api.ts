@@ -13,8 +13,13 @@ export class ApiError extends Error {
 
 /** Calls the HRIS API from the server, sending the signed-in user's token. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getToken();
+  return apiWithToken<T>(path, await getToken(), init);
+}
+
+/** The proxy gets its cookie from NextRequest instead of the page's cookie store. */
+export async function apiWithToken<T>(path: string, token: string | undefined, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
+    signal: AbortSignal.timeout(10000),
     ...init,
     cache: 'no-store',
     headers: {

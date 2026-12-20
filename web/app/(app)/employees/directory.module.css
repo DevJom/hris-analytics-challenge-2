@@ -1,0 +1,57 @@
+/* Use the space below the app bar, leaving the rest of the app's layout alone. */
+main:has(> .directory) {
+  padding-block: clamp(0.75rem, 10dvh - 4.5rem, 2.25rem);
+}
+
+.directory {
+  --directory-gap: clamp(0.5rem, 5dvh - 2rem, 1.25rem);
+  --row-padding: clamp(0.125rem, 2.5dvh - 1.125rem, 0.375rem);
+}
+
+/* Keep long team and position names on one line alongside the desktop sidebar. */
+@media (64rem <= width < 84rem) {
+  main:has(> .directory) {
+    padding-inline: 1rem;
+  }
+}
+
+/* Let very short screens and high zoom use normal page scrolling. */
+@media (min-height: 38rem), (min-width: 48rem) and (min-height: 30rem) {
+  main:has(> .directory) {
+    height: calc(100dvh - var(--bar-height));
+  }
+}
+
+.directory [data-slot="table-container"] {
+  min-height: 8rem;
+  overflow-y: auto;
+  scroll-padding-top: 2.5rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* Short, wide laptop screens have room for the filters beside the status tabs. */
+@media (max-height: 48rem) {
+  @container (min-width: 58rem) {
+    .directory form[role="search"] {
+      grid-template-columns: auto minmax(14.5rem, 1.8fr) 1fr 1.1fr;
+      column-gap: 0.5rem;
+    }
+
+    .toolbar {
+      display: contents;
+    }
+
+    .toolbar fieldset {
+      gap: 0.25rem;
+    }
+
+    .toolbar label {
+      padding-inline: 0.25rem;
+    }
+
+    .toolbar button {
+      grid-area: 1 / 5;
+      align-self: center;
+    }
+  }
+}
