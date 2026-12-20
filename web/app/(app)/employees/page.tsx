@@ -25,14 +25,15 @@ const avatarColors = [
   'bg-indigo-100 text-indigo-800', 'bg-rose-100 text-rose-800',
 ];
 
-function Avatar({ employee }: { employee: DirectoryEmployee }) {
+function Avatar({ employee, compact = false }: { employee: DirectoryEmployee; compact?: boolean }) {
   // Use the employee number so sorting and filtering never change the color.
   const index = Array.from(employee.employeeNo).reduce((hash, char) =>
     (hash * 31 + char.charCodeAt(0)) % avatarColors.length, 0);
 
   return (
     <span aria-hidden="true" className={cn(
-      'grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold',
+      'grid shrink-0 place-items-center rounded-full',
+      compact ? 'size-8 text-[11px] font-medium' : 'size-9 text-[13px] font-semibold',
       avatarColors[index],
     )}>
       {initials(employee)}
@@ -58,12 +59,12 @@ function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
   const name = fullName(employee);
   return (
     <TableRow className="border-brand-teal/10 even:bg-brand-teal/3 hover:bg-brand-mint/15">
-      <th scope="row" className="w-full py-2 pr-2 pl-2 text-left font-normal @2xl:w-[38%] @2xl:py-(--row-padding) @2xl:pl-4 @4xl:w-auto">
+      <th scope="row" className="w-full p-2 text-left align-middle font-normal @2xl:w-[38%] @2xl:pl-4 @4xl:w-auto">
         <div className="flex items-center gap-2.5">
-          <Avatar employee={employee} />
+          <Avatar employee={employee} compact />
           <div className="min-w-0 wrap-anywhere">
-            <p className="font-semibold text-brand-deep">{name}</p>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <p className="text-sm font-medium text-brand-deep">{name}</p>
+            <div className="mt-px flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {employee.employeeNo}
               <span className="@lg:hidden"><Status status={employee.status} /></span>
             </div>
@@ -76,7 +77,7 @@ function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
       <TableCell className="hidden whitespace-normal @2xl:table-cell">{employee.position.title}</TableCell>
       <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground @4xl:table-cell">{employee.workEmail}</TableCell>
       <TableCell className="hidden text-center @lg:table-cell"><Status status={employee.status} /></TableCell>
-      <TableCell className="w-12 p-0 text-right @2xl:pr-2">
+      <TableCell className="w-10 p-0 text-right @2xl:pr-2">
         <EmployeeActions name={name} email={employee.workEmail}>
           <div className="space-y-5 p-5 wrap-anywhere">
             <div className="flex items-center gap-3">
@@ -135,7 +136,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
           )}
         </div>
       ) : (
-        <Table key={employeeDirectoryHref(search, page, pageSize, options)}>
+        <Table key={employeeDirectoryHref(search, page, pageSize, options)} className="text-[13px] leading-5 [&_thead]:text-sm">
           <TableCaption className="sr-only">Employee directory</TableCaption>
           <DirectoryTableHeader options={options} />
           <EmployeeRows count={data.length}>

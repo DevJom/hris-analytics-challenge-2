@@ -15,8 +15,9 @@ export function AuditDetails({ record }: { record: AuditRecord }) {
     ['Access Level', record.accessLevel === 'FULL' ? 'Full' : 'Masked'], ['API Endpoint', record.endpoint],
   ];
   return <>
-    <Button ref={trigger} type="button" size="icon" variant="ghost" aria-label={`View details for audit ${record.id}`} aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()} className="size-9 cursor-pointer rounded-lg text-brand-teal">
+    <Button ref={trigger} type="button" size="sm" variant="ghost" aria-label={`View details for audit ${record.id}`} aria-haspopup="dialog"
+      onClick={() => dialog.current?.showModal()} className="h-9 cursor-pointer rounded-lg text-brand-teal">
+      Details
       <ChevronRight aria-hidden="true" className="size-4" />
     </Button>
     <dialog ref={dialog} aria-label="Audit Log Details" closedby="any" onClose={() => trigger.current?.focus()}

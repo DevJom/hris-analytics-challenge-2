@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   try {
     const user = await apiWithToken<{ role: string }>('/auth/me', token);
     if (user?.role && request.nextUrl.searchParams.get('expired') !== '1') {
-      return NextResponse.redirect(new URL('/employees', request.url));
+      return NextResponse.redirect(new URL('/dashboard', request.url));
     }
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) signIn.cookies.delete(SESSION_COOKIE);
