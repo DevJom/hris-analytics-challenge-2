@@ -1,39 +1,52 @@
 # Payroll page review
 
-Refs #2 · Branch `feat/payroll-page`
+Refs #2 · Branch `feat/ui-fixes-on-payroll-page`
 
 **Navigation decision for the issue owner.** [Issue #2](https://github.com/DevJom/hris-analytics-challenge-2/issues/2) specifies a header link. At the contributor’s request, HR and Admin now access Payroll through the desktop or mobile sidebar only to avoid a duplicate link.
 
-This change covers the web interface using synthetic fixtures. Live payroll is pending the period summary in [issue #1](https://github.com/DevJom/hris-analytics-challenge-2/issues/1). The [integration notes](architecture.md#web-app-web) describe the remaining access and data checks. The fixture totals do not verify the payroll calculator.
+The page and export use the authenticated [period summary](../README.md#pay-summary) and the current directory. See the [integration notes](architecture.md#web-app-web) for the conversion and validation rules.
 
 ## Reproduce the checks
 
 1. Follow the [README setup](../README.md#set-up). Sign in with the Admin or HR test account. Payroll opens on November 16–30, 2026 with status **Open** and payday **Dec 5, 2026**. Use the information icon to check the five-day rule. Select June 1–15, 2026 and verify **Closed** and **Jun 20, 2026**.
-2. Check **Overtime** and **Deductions** for EMP-001. The table shows +₱172.41 in green and -₱1,109.86 in red. Open the payslip and check that holiday pay shows +₱1,103.45 and the zero night premium stays neutral. Compare the [worked example](payroll-rules.md#worked-example) with ₱12,149.42 gross and ₱11,039.56 net. Close the payslip with Escape.
-3. Return to November 16–30 and select **Needs review**. Check that six employees appear. Open EMP-004 and verify that the notice shows one missing clock-out and explains the scheduled shift end and zero undertime for that day. Close the payslip and search for EMP-001. **View matching employees** should keep the search and show the unflagged employee. Search for a nonexistent employee, then choose **Show all employees**.
-4. Filter to one employee and export. The June 1–15 file still has 100 data rows. Its net pay column sums to ₱1,170,896.56, matching the period total.
+2. Export June 1–15. Expect 96 rows totaling ₱1,352,315.09 net on the supplied database.
+3. Return to November 16–30. Verify 97 employees, ₱1,546,881.93 gross, ₱195,363.01 deductions and ₱1,351,518.92 net. Open **All statuses**, type `review` in **Search statuses** and select **Needs review (14)**. Check for ten employees on page one and four on page two. Open a flagged payslip and verify that it lists the day count and possible causes. Return to **All statuses**.
+4. Choose a team and position and search for one matching employee. Use **Export** to download both **Excel workbook** and **CSV file**. Confirm that both contain 97 employees and net pay still sums to ₱1,351,518.92. In Excel, check the 14 flagged employees on Payroll and 16 flagged days on Attendance. Filter the review status and confirm the period total stays unchanged.
 5. As Employee or Team lead, verify the Payroll link is absent and opening `/payroll` returns to Employees.
-6. As HR or Admin, clear the filters, jump to page 4 and then the last page. Verify the current page highlight and disabled Next button. On a narrow screen use the arrows.
+6. As HR or Admin, clear the filters and choose 10, 25 and 50 employees per page. Verify that the page scrolls through all rows without a separate table scrollbar. The period total follows the last row and pagination stays below it. On a narrow screen use the arrows.
 7. Open an employee, select **Next**, then **Print payslip**. Confirm the selected employee ID, pay period and totals. Check that the company logo appears and no other employee, navigation or controls appear in the printout.
 
 ## Evidence
 
-- [Desktop](screenshots/payroll.png) · [Mobile](screenshots/payroll-mobile.png) · [Payslip dialog](screenshots/payroll-payslip.png) · [Mobile payslip](screenshots/payroll-payslip-mobile.png). Screenshots hide the signed-in profile.
-- Chrome checks covered widths of 320, 360, 390, 600, 768, 844, 1024, 1280 and 1440 pixels, period changes, search, filters, sorting, paging, the centered dialog and cross-page navigation, CSV download and all four roles. The touch check opened a flagged payslip, moved to the next employee and verified that leaving an empty review list preserved the search. Excel opened the download read-only with 29 columns and 100 numeric net amounts.
-- [Print layout](screenshots/payroll-print.png). Chrome generated one-page PDFs on A4, Letter and Legal paper. The automated check intercepted the print request and exercised the print stylesheet separately. No physical printer was used.
+- [Workbook preview](screenshots/payroll-workbook.png). The rendered Payroll sheet uses masked names and employee numbers. The workbook keeps numeric pesos and highlights employees needing review. The preview was rendered outside desktop Excel.
+- [Export menu](screenshots/payroll-export.png) · [Mobile export menu](screenshots/payroll-export-mobile.png). Chrome downloaded both formats for June 1–15 and November 16–30. The checks reopened each file and compared employee counts, pay lines and totals against the local API.
+- [Status dropdown](screenshots/payroll-status.png) · [Mobile dropdown](screenshots/payroll-status-mobile.png). Chrome verified search, keyboard selection, an empty search result and a review count that updates with the employee search. Clearing Status kept the employee search intact.
+- [Desktop](screenshots/payroll.png) · [Mobile](screenshots/payroll-mobile.png) · [Payslip dialog](screenshots/payroll-payslip.png) · [Mobile payslip](screenshots/payroll-payslip-mobile.png). Screenshots hide the signed-in profile and blur employee identifiers.
+- At 1440px and 390px, Chrome displayed 10, 25 and 50 rows without vertical overflow in the table. The total and pagination followed the last row. The first employee cell has 14px of top padding. At 1440px the search box occupied 25.6% of the filter row.
+- Chrome checks compared counts, flags and totals for all 12 periods with the API. The June and November exports matched the API for all rows, including attendance, pay, contributions and tax. Checks also covered all four roles, period changes, filters, paging and payslip navigation. The register fit widths of 320, 390, 768, 1024, 1280 and 1440 pixels without horizontal scrolling.
+- [Print layout](screenshots/payroll-print.png) from the earlier synthetic fixture test. That check used Chrome PDFs on A4, Letter and Legal paper.
 - Node 22 commands from the repository root
 
 ```sh
-npm --prefix web test -- test/payroll.test.ts test/pagination.test.ts test/employee-directory.test.ts test/employee-recovery.test.ts
+npm --prefix web test -- test/payroll.test.ts
 npm --prefix api run lint
 npm --prefix api run typecheck
 npm --prefix api test
+npm --prefix api run build
 npm --prefix web run lint
 npm --prefix web run typecheck
 npm --prefix web test
+npm --prefix web run build
 ```
 
 ## AI assistance
+
+The contributor asked for a clearer download after Excel clipped the dates and column labels in CSV. Codex kept the required CSV and added a formatted Excel option. The first layout combined flagged days and employee counts in the summary. Codex separated them and added tests for numeric amounts, review counts, long names and spreadsheet-like text.
+
+The contributor requested a Status dropdown matching Teams. Codex reused the searchable selector and checked the selected option, checkmark and review count on desktop and mobile.
+The contributor asked to remove the tabs, move Needs review into Status, balance the filter widths and let the page scroll through every row. Codex adjusted the filters and table, added first-row spacing and extended the register tests.
+
+The contributor asked to connect Payroll and CSV to the merged summary API. Codex used the restricted directory export for current team and position labels, corrected the meaning of review flags and placed the controls on one row on wider screens. The first browser check targeted a pagination option when selecting a period. Matching the period label fixed the check. Codex compared the page and downloads with the local API using Chrome and Playwright. No manual contributor edits were reported for this integration.
 
 The contributor requested clearer HR review warnings and responsive layouts. Codex added amber indicators, a payslip explanation, compact phone controls and tests for employee counts and optional shift dates. The first print preview left two attendance values on a partial row. Codex moved hours worked above a three-column print grid and checked the rendered output again.
 

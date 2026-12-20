@@ -117,19 +117,21 @@ See [goal calculations and access](docs/metrics.md) for the rules and API exampl
 
 ### Payroll
 
-Sign in as HR or Admin and open **Payroll** in the sidebar. The [payroll page](http://localhost:3000/payroll) uses **synthetic fixtures** for all 12 periods while [issue #1](https://github.com/DevJom/hris-analytics-challenge-2/issues/1) is pending. The numbers are for UI testing only. Do not use these exports for payments.
+Sign in as HR or Admin and open **Payroll** in the sidebar. The [payroll page](http://localhost:3000/payroll) and both downloads read the selected period from the [pay summary API](#pay-summary). If your API predates this endpoint, run `docker compose up -d --build api` from the repository root. The supplied database contains fictional employees.
 
 Choose a **Pay period** to see its **Status** and **Payday**. Payday falls five calendar days after the period ends. Hover over or select the information icon beside Payday for an explanation.
 
-Search by name or employee ID, or filter by team and position. Use the page numbers to jump between pages or the arrows on smaller screens. Choose 10, 25 or 50 employees per page.
+Search by name or employee ID, or filter by status, team and position. Choose 10, 25 or 50 employees per page. Scroll down the page to see the period total and pagination controls.
 
-**Needs review** counts employees with missing clock-outs in the current results. Select the tab, then open a flagged payslip to see how many shifts need checking and how payroll treats those days. The current data provides counts only. On small screens, open a payslip for the full pay breakdown.
+Open **All statuses** and search for **Needs review** to see employees with flagged days. The number beside the option follows the current search, team and position filters. Open a flagged payslip to see the number of days to check. The API returns a count only. Check the attendance records for missing clock-outs, multiple logs on one shift date or logs during approved leave.
 
 Select an employee to open their payslip. **Previous** and **Next** follow the filtered and sorted list across pages. Choose **Print payslip** (the printer icon on phones) to print the current employee's payslip or select **Save as PDF** in your browser. Turn off browser headers and footers if you want to omit the URL and print date. Press Escape or use the close button to return to the table.
 
-The cards, period total and **Export CSV** always cover the whole selected period, including employees outside the current results. A green plus sign marks overtime pay in the table and extra earnings on the payslip, including night premiums and holiday pay. Zero amounts stay neutral.
+Choose **Export → Excel workbook** for a formatted payroll summary with separate **Earnings**, **Deductions** and **Attendance** sheets. The headers and employee columns stay visible as you scroll. The Payroll sheet counts employees needing review. Attendance counts flagged days. Choose **Export → CSV file** for the original flat file.
 
-The table shows contributions and withholding tax as a red, negative amount in **Deductions**. The summary card and CSV show the positive amount deducted. The payslip shows attendance deductions separately because they already reduce gross pay.
+The cards, period total and both downloads always cover the whole selected period, including employees outside the current results. A green plus sign marks overtime pay in the table and extra earnings on the payslip, including night premiums and holiday pay. Zero amounts stay neutral.
+
+The table shows contributions and withholding tax as a red, negative amount in **Deductions**. The summary card and both downloads show the positive amount deducted. The payslip shows attendance deductions separately because they already reduce gross pay.
 
 [Desktop screenshot](docs/screenshots/payroll.png) · [Mobile screenshot](docs/screenshots/payroll-mobile.png) · [Payslip screenshot](docs/screenshots/payroll-payslip.png) · [Mobile payslip](docs/screenshots/payroll-payslip-mobile.png) · [Print layout](docs/screenshots/payroll-print.png)
 

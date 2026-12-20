@@ -7,21 +7,16 @@ main:has(> .payroll) {
 }
 
 .payroll [data-slot="table-container"] {
-  min-height: 13rem;
-  overflow-y: auto;
   border-radius: 0.5rem;
-  scroll-padding-block: 2.75rem;
+}
+
+.payroll tbody tr:first-child > :is(th, td) {
+  padding-top: 0.875rem;
 }
 
 @media (64rem <= width < 84rem) {
   main:has(> .payroll) {
     padding-inline: 1rem;
-  }
-}
-
-@media (min-width: 48rem) and (min-height: 44rem) {
-  main:has(> .payroll) {
-    height: calc(100dvh - var(--bar-height));
   }
 }
 

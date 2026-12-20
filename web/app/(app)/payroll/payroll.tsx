@@ -2,9 +2,10 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import {
-  Banknote, CalendarDays, ChevronDown, ClockAlert, Download, Info, LoaderCircle, ReceiptText, Search, UsersRound, Wallet,
+  Banknote, CalendarDays, ChevronDown, Download, FileSpreadsheet, FileText, Info, LoaderCircle, ReceiptText, Search, UsersRound, Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -49,14 +50,17 @@ function Summary({ rows }: { rows: Payslip[] }) {
 function ExportButton({ period, disabled }: { period: PayPeriod; disabled: boolean }) {
   const [exporting, startExport] = useTransition();
   const [error, setError] = useState('');
-  function download() {
+  function download(format: 'xlsx' | 'csv') {
     setError('');
     startExport(async () => {
       try {
-        const result = await exportPayroll(period.id);
-        if (result.csv === undefined) return setError(result.error);
+        const result = await exportPayroll(period.id, format);
+        if (result.error !== undefined) return setError(result.error);
+        const file = result.xlsx
+          ? new Blob([result.xlsx], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+          : new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
         const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([result.csv], { type: 'text/csv;charset=utf-8' }));
+        link.href = URL.createObjectURL(file);
         link.download = result.filename;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -67,11 +71,31 @@ function ExportButton({ period, disabled }: { period: PayPeriod; disabled: boole
   }
   return (
     <div className="text-right @min-[45rem]:pt-5">
-      <Button onClick={download} disabled={disabled || exporting} aria-busy={exporting} size="lg"
-        title="Download all employees for this period" className="cursor-pointer rounded-lg bg-brand-teal font-semibold text-white hover:bg-brand-deep @min-[45rem]:h-11">
-        {exporting ? <LoaderCircle className="motion-safe:animate-spin" /> : <Download />}
-        Export CSV
-      </Button>
+      <Menu.Root>
+        <Menu.Trigger disabled={disabled || exporting} aria-busy={exporting}
+          render={<Button size="lg" title="Download all employees for this period"
+            className="cursor-pointer rounded-lg bg-brand-teal font-semibold text-white hover:bg-brand-deep @min-[45rem]:h-11" />}>
+          {exporting ? <LoaderCircle className="motion-safe:animate-spin" /> : <Download />}
+          Export <ChevronDown />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner align="end" sideOffset={6} className="z-30">
+            <Menu.Popup className="w-56 rounded-xl border bg-card p-1 text-sm shadow-lg">
+              <div className="px-3 py-2 text-xs text-muted-foreground">All employees in this period</div>
+              {([
+                ['xlsx', 'Excel workbook', FileSpreadsheet],
+                ['csv', 'CSV file', FileText],
+              ] as const).map(([format, label, Icon]) => (
+                <Menu.Item key={format} onClick={() => download(format)}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-3 outline-none data-highlighted:bg-brand-mint/30">
+                  <Icon className="size-4 text-brand-teal" />
+                  {label} <span className="ml-auto text-xs text-muted-foreground">.{format}</span>
+                </Menu.Item>
+              ))}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
       {error && <p role="alert" className="mt-1 max-w-52 text-xs text-destructive">{error}</p>}
     </div>
   );
@@ -124,16 +148,16 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
   const [filters, setFilters] = useState(initial);
   const results = useRef<HTMLDivElement>(null);
   const view = payrollView(rows, filters);
+  const reviewOption = 'Needs review (' + view.flagged + ')';
   const noReviews = filters.review && view.all > 0 && !view.flagged;
 
   function update(changes: Partial<PayrollFilters>) {
     setFilters({ ...filters, page: 1, ...changes });
-    results.current?.querySelector('[data-slot="table-container"]')?.scrollTo(0, 0);
     if (changes.page || changes.pageSize) results.current?.scrollIntoView({ block: 'start' });
   }
 
   return (
-    <section aria-label="Payroll" aria-busy={pending} className={cn(styles.payroll, '@container flex max-h-full flex-col gap-(--gap)')}>
+    <section aria-label="Payroll" aria-busy={pending} className={cn(styles.payroll, '@container flex flex-col gap-(--gap)')}>
       <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-3 @min-[45rem]:grid-cols-[1fr_auto_auto] @4xl:gap-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight [@media(min-height:54rem)]:text-3xl">Payroll</h1>
@@ -157,26 +181,18 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
         <ExportButton period={period} disabled={!rows.length || pending} />
       </header>
       <Summary rows={rows} />
-      <div ref={results} className="flex min-h-0 scroll-mt-[calc(var(--bar-height)+0.5rem)] flex-col gap-(--gap) rounded-xl border bg-card px-3 pt-1.5 pb-3 shadow-sm @lg:pt-3 @5xl:px-5">
-        <fieldset className="flex shrink-0 gap-3 border-b @xs:gap-5">
-          <legend className="sr-only">Payroll review</legend>
-          {[false, true].map((review) => (
-            <label key={String(review)} className="group flex min-h-11 cursor-pointer items-center gap-1 border-b-2 border-transparent text-xs font-medium text-muted-foreground hover:text-primary has-checked:border-primary has-checked:font-semibold has-checked:text-primary has-focus-visible:outline-2 has-focus-visible:outline-ring @xs:gap-1.5 @xs:text-sm @lg:gap-2 @lg:px-2">
-              <input type="radio" className="sr-only" name="review" checked={filters.review === review} onChange={() => update({ review })} />
-              {review && view.flagged > 0 && <ClockAlert aria-hidden="true" className="size-4 text-amber-800" />}
-              {review ? 'Needs review' : <span>All<span className="@max-xs:sr-only"> employees</span></span>}
-              <span className={cn('min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums',
-                review && view.flagged > 0 ? 'bg-amber-100 text-amber-950' : 'bg-muted group-has-checked:bg-brand-mint/35 group-has-checked:text-brand-ink')}>
-                {review ? view.flagged : view.all}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <div role="search" className="grid shrink-0 grid-cols-2 gap-2 @2xl:grid-cols-[2fr_1fr_1.1fr] @2xl:gap-3">
-          <div className="relative col-span-2 @2xl:col-span-1">
+      <div ref={results} className="flex scroll-mt-[calc(var(--bar-height)+0.5rem)] flex-col gap-(--gap) rounded-xl border bg-card p-3 shadow-sm @5xl:px-5">
+        <div role="search" aria-label="Payroll filters"
+          className="grid grid-cols-2 gap-2 @sm:gap-3 @3xl:grid-cols-[1.08fr_1fr_1fr_1fr]">
+          <div className="relative col-span-2 @sm:col-span-1">
             <Search aria-hidden="true" className="absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-brand-teal" />
             <Input type="search" aria-label="Search employees" placeholder="Search by name or ID" value={filters.search}
               onChange={(event) => update({ search: event.target.value })} className="h-11 rounded-lg pl-10" />
+          </div>
+          <div className="col-span-2 min-w-0 @sm:col-span-1">
+            <SearchableSelect label="Filter by status" name="status" allLabel="All statuses"
+              searchLabel="Search statuses" choices={[reviewOption]} value={filters.review ? reviewOption : ''}
+              onChange={(value) => update({ review: value === reviewOption })} />
           </div>
           {(['team', 'position'] as const).map((field) => (
             <SearchableSelect key={field} name={field} label={'Filter by ' + field} allLabel={'All ' + field + 's'}
@@ -204,7 +220,7 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
         ) : (
           <div role="status" className="py-8 text-center">
             <h2 className="font-semibold">
-              {noReviews ? 'No missing clock-outs in these results' : rows.length ? 'No matching employees' : 'No payroll records for this period'}
+              {noReviews ? 'No employees need review in these results' : rows.length ? 'No matching employees' : 'No payroll records for this period'}
             </h2>
             {!!rows.length && <Button className="mt-4 cursor-pointer" variant="outline" onClick={() => update(noReviews ? { review: false } : initial)}>
               {noReviews ? 'View matching employees' : 'Show all employees'}
