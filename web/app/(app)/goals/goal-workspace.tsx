@@ -75,13 +75,25 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
     window.history.replaceState(null, '', goalsHref({ ...filters, teamId: next }));
   }
 
+  const months = result.state === 'ready' ? result.data.availableMonths : [];
+  const emptyMonth = response && !months.includes(month) && !ownGoals.length && !teams.length;
+  function updateMonth(value: string) {
+    if (!validGoalMonth(value)) return;
+    startTransition(() => {
+      setOptimisticMonth(value);
+      router.push(goalsHref({ ...filters, month: value }), { scroll: false });
+    });
+  }
+
   const controls = <div className={styles['view-controls']}>
-    <label className={styles['select-field']}><span className="sr-only">Month</span><CalendarDays aria-hidden="true" /><input id="goal-month-dropdown" name="month" type="month" value={month} aria-label="Month" onChange={event => {
-      const value = event.currentTarget.value;
-      if (!validGoalMonth(value)) return;
-      startTransition(() => { setOptimisticMonth(value); router.push(goalsHref({ ...filters, month: value }), { scroll: false }); });
-    }} /></label>
-    {view === 'team' && (teams.length !== 1) && <label className={styles['select-field']}><span className="sr-only">Team</span><Users aria-hidden="true" /><select id="goal-team-dropdown" aria-label="Team" value={selectedTeam?.id ?? ''} disabled={!response || teams.length === 0} onChange={event => updateTeam(event.currentTarget.value ? Number(event.currentTarget.value) : null)}>
+    <label className={styles['select-field']}><CalendarDays aria-hidden="true" />
+      <select id="goal-month-dropdown" name="month" value={month} aria-label="Month" disabled={!months.length}
+        onChange={event => updateMonth(event.currentTarget.value)}>
+        {!months.includes(month) && <option disabled value={month}>{goalMonthLabel(month)}</option>}
+        {months.map(value => <option key={value} value={value}>{goalMonthLabel(value)}</option>)}
+      </select>
+    </label>
+    {view === 'team' && selectedTeam && teams.length > 1 && <label className={styles['select-field']}><span className="sr-only">Team</span><Users aria-hidden="true" /><select id="goal-team-dropdown" aria-label="Team" value={selectedTeam.id} onChange={event => updateTeam(event.currentTarget.value ? Number(event.currentTarget.value) : null)}>
       <option value="">{response ? 'All teams' : 'Teams unavailable'}</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
     </select></label>}
     {canViewTeams(viewer.role) && <div className={styles['scope-switch']} data-view={view} role="group" aria-label="Goal view"><span className={styles['scope-thumb']} aria-hidden="true" />
@@ -97,9 +109,13 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
   return <div className={styles.goals} ref={root}>
     <header className={styles['page-heading']}><div><p className={styles.eyebrow}>Performance &amp; development</p><h1>Goals</h1><p>Monthly targets. A clear view of where you stand.</p></div><span className={styles['page-month']}><CalendarDays aria-hidden="true" />{goalMonthLabel(month)}</span></header>
     {view === 'team' && selectedTeam && teams.length > 1 && <div className={styles.breadcrumbs}><button type="button" className={styles['back-link']} onClick={() => updateTeam(null)}><ArrowLeft aria-hidden="true" />All teams</button><span>/</span><span>{selectedTeam.name}</span></div>}
-    <GoalSummarySection title={title} description={description} identity={view === 'self' ? 'My goals' : selectedTeam?.name || 'Team goals'} initials={view === 'self' ? viewer.initials : undefined} goals={goals} teams={allTeams && response ? teams : undefined} controls={controls} />
+    <GoalSummarySection title={title} description={description} identity={view === 'self' ? 'My goals' : selectedTeam?.name || 'Team goals'} initials={view === 'self' ? viewer.initials : undefined} goals={goals} teams={allTeams && response ? teams : undefined} controls={controls}
+      notice={emptyMonth ? <div className={styles['month-notice']} role="status">
+        No goals for {goalMonthLabel(month)}.
+        {months.length > 0 && <button type="button" onClick={() => updateMonth(months[0])}>View {goalMonthLabel(months[0])} goals</button>}
+      </div> : null} />
     <div data-goal-results className={styles['results-stack']}>
-      {pending ? <GoalSkeleton /> : state !== 'ready' ? <GoalBreakdownSection goals={[]} title={view === 'self' ? 'My monthly goals' : 'Team goals'} subtitle={view === 'self' ? 'Your actual results, alongside the targets for this month.' : 'Monthly goals for your permitted teams.'} state={state} onRetry={() => startTransition(() => router.refresh())} />
+      {pending ? <GoalSkeleton /> : emptyMonth ? null : state !== 'ready' ? <GoalBreakdownSection goals={[]} title={view === 'self' ? 'My monthly goals' : 'Team goals'} subtitle={view === 'self' ? 'Your actual results, alongside the targets for this month.' : 'Monthly goals for your permitted teams.'} state={state} onRetry={() => startTransition(() => router.refresh())} />
         : view === 'self' ? <GoalBreakdownSection goals={ownGoals} title="My monthly goals" subtitle="Your actual results, alongside the targets for this month." />
           : selectedTeam ? <>
             <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`} team />

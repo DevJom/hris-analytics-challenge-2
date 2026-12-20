@@ -14,7 +14,10 @@
 .goals button,.goals select,.goals input { font: inherit; }
 .goals button,.goals select,.goals summary { cursor: pointer; touch-action: manipulation; }
 .goals button:disabled,.goals select:disabled { cursor: default; opacity: .65; }
-.goals button:focus-visible,.goals select:focus-visible,.goals input:focus-visible,.goals summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
+.goals button:focus-visible,.goals summary:focus-visible,.select-field:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
+.select-field select:focus { outline: none; }
+.month-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 15px; }
+.month-notice button { color: var(--goal-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .goals svg { width: 18px; height: 18px; flex-shrink: 0; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .page-heading h1 { color: var(--goal-deep); font-size: 36px; font-weight: 700; letter-spacing: -1px; line-height: 1.2; }

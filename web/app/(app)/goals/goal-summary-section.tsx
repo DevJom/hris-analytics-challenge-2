@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { GoalProgress } from './goal-breakdown-section';
 import styles from './goals.module.css';
 
-export function GoalSummarySection({ title, description, initials, identity, goals, teams, controls }: {
+export function GoalSummarySection({ title, description, initials, identity, goals, teams, controls, notice }: {
   title: string;
   description: string;
   initials?: string;
@@ -13,6 +13,7 @@ export function GoalSummarySection({ title, description, initials, identity, goa
   goals: GoalResult[];
   teams?: GoalTeam[];
   controls: ReactNode;
+  notice?: ReactNode;
 }) {
   const allGoals = teams ? teams.flatMap(team => team.goals) : goals;
   const counts = summarizeGoals(allGoals);
@@ -24,6 +25,7 @@ export function GoalSummarySection({ title, description, initials, identity, goa
     </div>
     <div className={styles['overview-content']}>
       <div className={styles['overview-head']}><div><h2 id="goal-summary-heading">{title}</h2><p>{description}</p></div>{controls}</div>
+      {notice ?? <>
       <div className={styles['overview-stats']}>
         {goalMetrics.map(metric => {
           const goal = goals.find(item => item.metric === metric.code);
@@ -37,6 +39,7 @@ export function GoalSummarySection({ title, description, initials, identity, goa
         })}
       </div>
       <GoalProgress goals={allGoals} />
+      </>}
     </div>
   </section>;
 }

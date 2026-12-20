@@ -15,6 +15,7 @@ const late: GoalResult = { metric: 'late_days', actual: 3, target: 2, status: 'b
 const missing: GoalResult = { metric: 'avg_reply_time', actual: null, target: 120, status: 'no_data' };
 const data: GoalsResponse = {
   month: '2026-11',
+  availableMonths: ['2026-11'],
   personal: { employeeNo: 'SYN-001', name: 'Sample Agent', goals: [attendance, late, missing] },
   teams: [
     { id: 10, name: 'Synthetic Team A', goals: [attendance], members: [{ employeeNo: 'SYN-002', name: 'Sample Coworker', goals: [late] }] },

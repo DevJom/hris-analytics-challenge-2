@@ -41,6 +41,7 @@ export interface GoalTeam {
 
 export interface GoalsResponse {
   month: string;
+  availableMonths: string[];
   personal: GoalMember | null;
   /** Only teams authorized by the API. Do not derive lead access from teamId alone. */
   teams: GoalTeam[];
