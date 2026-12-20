@@ -17,6 +17,25 @@ with multiple permitted teams can use the dropdown to switch teams. Returning to
 All teams restores the cards and hides the dropdown.
 See [monthly API](metrics.md#monthly-api) for the current behavior.
 
+### Reading the results
+
+Personal, team and member views show the official attendance rate and a separate
+breakdown of the schedule. In November, Billing Team worked 174 days against 161
+expected (108.07%). Members attended 160 of 161 scheduled days (99.38%), missed
+one and worked 14 extra. Only the official rate determines the goal status.
+
+Team averages are labeled once per metric. HR and team leads see a count below
+the team status when members fall behind on their own targets. The count covers
+all members with a measured result for that metric, regardless of member filters.
+For example, Billing averaged 1.11 late days per member in November, within the
+limit of two. Two of the nine members exceeded their individual limits.
+
+Active hours identify estimates and count the affected shifts when clock-outs are
+missing. Approved overtime shows whether hours are within, at or over the limit.
+The comparison uses the original values. Actuals normally show up to two decimals.
+If 6.999 would look equal to a 7-hour minimum, the page shows 6.999. An inequality
+preserves the distinction when even six decimal places would hide it.
+
 ### Search and member order
 
 Team cards and the shared Member performance section have search-as-you-type
@@ -32,7 +51,9 @@ alphabetical displayed full names. The API adds `isTeamLead` to existing authori
 member objects, comparing their ID with that team's `leadEmployeeId`; it adds no
 query, extra member, exposed internal ID or broader permission. If the leader is
 not a member, nobody is inserted. Older responses without the flag sort normally.
-The leader receives a small Team lead label. The member search resets when opening
+HR and team leads see the assigned lead on each team card and below the department
+in the team overview. Both use the same `isTeamLead` flag as the member list.
+If no authorized member has that flag, the name is omitted. The member search resets when opening
 a different team; team search is retained when returning to the gallery. Admin
 continues to see team aggregates without the member section.
 

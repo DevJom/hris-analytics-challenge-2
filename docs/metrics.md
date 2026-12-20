@@ -20,6 +20,23 @@ worked days ÷ expected workdays × 100
 
 Expected workdays are scheduled days while employed, minus holidays and minus days covered by approved leave.
 
+Match each employee's distinct shift dates to their expected dates before pooling team
+counts. A late arrival still counts as attendance. For multiple logs on a shift date, use
+the first clock-in for lateness and combine overlapping clock intervals, keeping gaps
+off duty. If assignments overlap, use the latest applicable start date as Payroll does.
+Goals excludes both paid and unpaid approved leave. A missed scheduled day here
+does not determine payroll deductions.
+
+**Scheduled attendance** shows the percentage of expected days with a log.
+For example, someone who attends 16 of 17 expected days and works one holiday
+has 94.12% scheduled attendance, one missed day and one extra day. The official
+rate is 17 / 17 = 100%. Only the official rate is compared with the target.
+Changing the scoring rule would need agreement with the issue owner.
+
+The supplied `goals` rows set a 95% attendance target. With no extra days,
+18 of 19 days (94.74%) falls short and 19 of 20 days (95%) meets the target.
+The API reads the target for each month and subject from the database.
+
 ### Late days (`late_days`, days, lower is better)
 
 The number of worked days where time in is after the scheduled shift start. There is no grace period.
@@ -32,12 +49,20 @@ For each message that replies to another message (`reply_to_id` is set) written 
 - Count only replies sent while the replier was clocked in.
 - Replies to your own message do not count.
 
+Measure elapsed time, including gaps between shifts. A message sent Friday at 17:55
+and answered on duty Monday at 09:05 takes 63 hours and 10 minutes. Counting only
+working minutes would require a shared rule with Analytics.
+
 ### Active hours per worked day (`active_hours`, hours, higher is better)
 
 (clocked-in time − idle time) ÷ worked days
 
 - Clocked-in time is time out − time in. If time out is missing, use the scheduled shift end.
 - Idle time is the length of each idle period (`idle_periods`) that starts while the person is clocked in. Every idle reason counts, including lunch and breaks.
+
+Each qualifying idle record contributes its full duration, even if records overlap
+or one ends after clock-out. A shift with one or more missing clock-outs counts
+once in the estimate notice. An overnight estimate ends on the following day.
 
 ### Restricted messages (`restricted_messages`, count, lower is better)
 
@@ -46,6 +71,7 @@ The number of rows in `restricted_message_events` sent by the person, both `warn
 ### Restricted app minutes (`restricted_app_minutes`, minutes, lower is better)
 
 The total `duration_seconds` ÷ 60 of `app_usage` rows with category `restricted`, by the Philippine date of `started_at`.
+Two overlapping one-hour app records contribute 120 cumulative minutes.
 
 ### Approved overtime hours (`approved_overtime_hours`, hours, lower is better)
 
@@ -64,11 +90,26 @@ HR sees all teams and members. Admin sees all team aggregates without member det
 The API checks the current account and limits membership to employees whose employment
 overlaps the month, including former employees during eligible dates.
 
-Each result in `personal.goals`, `teams[].goals` or `teams[].members[].goals` looks like
-this synthetic example.
+The same fields apply to `personal.goals`, `teams[].goals` and authorized
+`teams[].members[].goals`. Only attendance includes the schedule breakdown.
+Only active hours includes `missingClockOutCount`. Two example results follow.
 
 ```json
-{"metric":"late_days","target":2,"actual":1,"unit":"days","higherIsBetter":false,"status":"on_track"}
+[
+  {
+    "metric": "attendance_rate", "target": 95, "actual": 100,
+    "unit": "percent", "higherIsBetter": true, "status": "on_track",
+    "attendance": {
+      "workedDays": 17, "expectedDays": 17, "scheduledDaysAttended": 16,
+      "missedScheduledDays": 1, "additionalWorkedDays": 1
+    }
+  },
+  {
+    "metric": "active_hours", "target": 5, "actual": 6.25,
+    "unit": "hours", "higherIsBetter": true, "status": "on_track",
+    "missingClockOutCount": 1
+  }
+]
 ```
 
 The response includes `availableMonths`, a newest-first list of months with visible targets.
@@ -99,9 +140,10 @@ lead to verify denial.
 Run `npm --prefix api run test:database` against a local PostgreSQL instance configured
 in `api/.env`. This separate Vitest suite executes the real aggregation with synthetic
 temporary tables scoped to a transaction. It leaves the seeded public tables unchanged.
-It covers employment and Manila boundaries, overnight shifts, missing clock-outs,
-overlapping leave and holidays, reply eligibility, idle interval rules, restricted
-events and approved overtime. The regular suites run without a database.
+It covers employment and Manila boundaries, split and overlapping punches,
+overnight shifts, missing clock-outs, overlapping leave and holidays, off-duty
+replies, overlapping idle and restricted app records, and approved overtime.
+The regular suites run without a database.
 
 The all-teams summary counts teams meeting targets. Identical counts in different
 months do not mean identical actuals. Open a team or My goals to see actual values.
