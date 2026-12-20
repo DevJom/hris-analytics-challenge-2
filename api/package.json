@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:database": "vitest run --config vitest.database.config.ts",
     "payroll:reconcile-offline": "tsx scripts/reconcile-offline.ts",
     "payroll:check": "tsx scripts/payroll-check.ts"
   },

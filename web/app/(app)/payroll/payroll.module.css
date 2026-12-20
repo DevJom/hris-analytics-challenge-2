@@ -1,0 +1,93 @@
+main:has(> .payroll) {
+  padding-block: clamp(0.75rem, 10dvh - 4.5rem, 2.25rem);
+}
+
+.payroll {
+  --gap: clamp(0.65rem, 4dvh - 1.5rem, 1.25rem);
+}
+
+.payroll [data-slot="table-container"] {
+  min-height: 13rem;
+  overflow-y: auto;
+  border-radius: 0.5rem;
+  scroll-padding-block: 2.75rem;
+}
+
+@media (64rem <= width < 84rem) {
+  main:has(> .payroll) {
+    padding-inline: 1rem;
+  }
+}
+
+@media (min-width: 48rem) and (min-height: 44rem) {
+  main:has(> .payroll) {
+    height: calc(100dvh - var(--bar-height));
+  }
+}
+
+html:has(.payslip[open]) {
+  overflow: hidden;
+}
+
+@media (width < 48rem), print {
+  .hoursWorked {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.5rem;
+  }
+}
+
+@media screen and (height < 32rem) {
+  .payslip > header,
+  .payslip > footer {
+    padding-block: 0.25rem;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .payslip[open] {
+    animation: appear 160ms ease-out;
+  }
+}
+
+@keyframes appear {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media print {
+  /* The open dialog is a direct child of body. Exclude the register and other employees. */
+  body:has(> .payslip[open]) > :not(.payslip) {
+    display: none !important;
+  }
+
+  html:has(.payslip[open]), body:has(> .payslip[open]) {
+    overflow: visible;
+    min-height: 0;
+    background: white;
+  }
+
+  .payslip[open] {
+    position: static;
+    display: block;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 8mm;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .payslip::backdrop {
+    display: none;
+  }
+
+  .payslip section {
+    break-inside: avoid;
+  }
+}

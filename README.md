@@ -87,6 +87,52 @@ Every employee can sign in with their work email. All accounts use the same pass
 
 Accounts of people who have left the company cannot sign in.
 
+## Web UI
+
+Sign in with your work email and password. Use the eye button to show or hide your password. If sign-in fails, the form keeps your email and clears the password.
+
+Use the menu button beside the Kalinaw logo to collapse or expand the sidebar. On small screens it opens a drawer. Choose **Dashboard** or **Employees** to switch pages, or **Sign out** at the bottom to end the session. The profile shows your role and employee ID. The bell opens an empty notification panel until a feed is available.
+
+On **Employees**, search by name, employee ID, or work email. Results update as you type. Press Enter to search immediately. Search ignores case and accents, and you can combine terms. Open **All teams** or **All positions** and type to narrow the choices. Use the arrow keys and Enter to select, or Escape to dismiss the list.
+
+The directory shows ten placeholder rows while it first loads. During searches and filter changes, a small spinner appears in the search box and the current rows stay visible. When you change pages or the row limit, placeholders appear only if the update takes longer than 300 ms.
+
+If the directory cannot load, choose **Retry** to keep your search, filters, sort order and page. A temporary service outage leaves your session intact. If your session expires, sign in again when prompted.
+
+The **All employees**, **Active**, and **Resigned** counts reflect the search, team, and position across all pages. Choosing a status shows just those employees. Clearing the search keeps the filters. If nothing matches, **Show all employees** resets the search and filters.
+
+HR and Admin users can choose **Export** beside the status tabs to download `employees.csv`. The file includes all matching employees across pages in the current sort order. It contains employee ID, name, team, position, work email and status. The button is disabled when no employees match.
+
+Select **Employee**, **Team**, or **Position** to sort alphabetically. Select it again to reverse the order. On narrow screens, use **Sort by**. The directory starts in employee ID order and shows 10 rows by default. Choose 10, 25, or 50 in the footer. When rows exceed the available space, scroll within the table to keep filters and pagination in view. Very short windows use normal page scrolling. The URL keeps the search, filters, sort, page, and row limit. Each row's three-dot menu opens a work profile or an email draft in your mail app.
+
+The shadcn/ui components live in `web/components/ui`. The theme lives in `web/app/globals.css`, and the registry configuration is in `web/components.json`. [shadcn/ui documentation](https://ui.shadcn.com/docs/components)
+
+## Goals
+
+Open **Goals** after signing in. The first visit selects the latest month with a visible target
+(November 2026 in the supplied data). Choose June–November 2026 to explore results.
+An explicit month with no targets shows an empty view. Team leads and HR can expand
+authorized member results. Admin sees team summaries and their own personal results.
+See [goal calculations and access](docs/metrics.md) for the rules and API examples.
+
+### Payroll
+
+Sign in as HR or Admin and open **Payroll** in the sidebar. The [payroll page](http://localhost:3000/payroll) uses **synthetic fixtures** for all 12 periods while [issue #1](https://github.com/DevJom/hris-analytics-challenge-2/issues/1) is pending. The numbers are for UI testing only. Do not use these exports for payments.
+
+Choose a **Pay period** to see its **Status** and **Payday**. Payday falls five calendar days after the period ends. Hover over or select the information icon beside Payday for an explanation.
+
+Search by name or employee ID, or filter by team and position. Use the page numbers to jump between pages or the arrows on smaller screens. Choose 10, 25 or 50 employees per page.
+
+**Needs review** counts employees with missing clock-outs in the current results. Select the tab, then open a flagged payslip to see how many shifts need checking and how payroll treats those days. The current data provides counts only. On small screens, open a payslip for the full pay breakdown.
+
+Select an employee to open their payslip. **Previous** and **Next** follow the filtered and sorted list across pages. Choose **Print payslip** (the printer icon on phones) to print the current employee's payslip or select **Save as PDF** in your browser. Turn off browser headers and footers if you want to omit the URL and print date. Press Escape or use the close button to return to the table.
+
+The cards, period total and **Export CSV** always cover the whole selected period, including employees outside the current results. A green plus sign marks overtime pay in the table and extra earnings on the payslip, including night premiums and holiday pay. Zero amounts stay neutral.
+
+The table shows contributions and withholding tax as a red, negative amount in **Deductions**. The summary card and CSV show the positive amount deducted. The payslip shows attendance deductions separately because they already reduce gross pay.
+
+[Desktop screenshot](docs/screenshots/payroll.png) · [Mobile screenshot](docs/screenshots/payroll-mobile.png) · [Payslip screenshot](docs/screenshots/payroll-payslip.png) · [Mobile payslip](docs/screenshots/payroll-payslip-mobile.png) · [Print layout](docs/screenshots/payroll-print.png)
+
 ## API
 
 The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an `Authorization: Bearer <token>` header.
@@ -96,7 +142,9 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /health` | Shows whether the API and the database are up |
 | `POST /auth/login` | Signs in. Body: `{ "email": "...", "password": "..." }`. Returns a token |
 | `GET /auth/me` | The signed-in user |
+| `GET /goals?month=2026-06&team=1` | Personal goals and authorized team results. Both filters are optional. |
 | `GET /employees?search=` | Lists employees. `search` matches name, employee number or email |
+| `GET /employees/export` | Returns the work directory fields for CSV export to active HR and Admin accounts |
 | `GET /employees/:id` | One employee |
 | `GET /employees/:id/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` | Messages sent and idle minutes per day |
 | `GET /payroll/preview?employeeId=&periodId=` | Pay for one employee and one pay period |
