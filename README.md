@@ -14,7 +14,7 @@ All people, companies and numbers in this project are made up.
 | `web/` | Frontend. Next.js, TypeScript and Tailwind. Runs on your machine. |
 | `db/` | Data files, the loader and the data check. |
 | `docs/` | Data dictionary, payroll rules, metric definitions and architecture. |
-| `docker-compose.yml` | Starts the database and the API. |
+| `docker-compose.yml` | Starts the database, migration job and API. |
 
 Read [ASSIGNMENT.md](ASSIGNMENT.md) for the task. To work on it, fork this repo and open pull requests into its `dev` branch, as [CONTRIBUTING.md](CONTRIBUTING.md) explains.
 
@@ -31,27 +31,39 @@ These ports must be free: `5433` (database), `4000` (API) and `3000` (web).
 
 Clone your fork first. Run every command from the repo's root folder unless a step says otherwise.
 
-1. Create the API settings file:
+1. Copy the example settings files:
 
    ```sh
+   cp .env.example .env
    cp api/.env.example api/.env
    ```
 
-2. Start the database and the API. The first run downloads and builds images, so it takes a few minutes.
+   Generate two different random values with Node.js; run the command twice:
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   Put one value in `POSTGRES_PASSWORD` and the other in `JWT_SECRET` in the root `.env` file. Keep both `.env` files private; Git ignores them. Compose supplies the database password to PostgreSQL, builds the API's database URL, and passes the JWT secret at runtime. The API and migration service also read additional runtime keys from `api/.env`. For running the API directly on your machine, set `JWT_SECRET` in `api/.env`.
+
+2. Start the database, migration job and API. The first run downloads and builds images, so it takes a few minutes. The migration job waits for PostgreSQL to report ready; the API waits for migrations to complete successfully.
 
    ```sh
    docker compose up -d --build
    ```
 
-3. Check that the API is up. Open <http://localhost:4000/health> in a browser, or run:
+3. Check that the database and API are healthy. The one-shot `migrate` service should show `Exited (0)`:
 
    ```sh
+   docker compose ps
    curl http://localhost:4000/health
    ```
 
    You should see `{"status":"ok","database":"ok"}`.
 
 4. Load the data. This takes less than a minute.
+
+   **This empties the database tables before loading. Run it only for a fresh or disposable database; skip it when keeping existing data.**
 
    ```sh
    npm run db:load
@@ -73,6 +85,40 @@ Clone your fork first. Run every command from the repo's root folder unless a st
    ```
 
 7. Open <http://localhost:3000> and sign in with a test account below.
+
+### Docker implementation and verification
+
+The API image uses a multi-stage Node 22 build. The dedicated migration image retains the Prisma CLI, while the API runtime installs production dependencies only and runs as the non-root `node` user. Relative TypeScript import extensions are rewritten during compilation so emitted Prisma imports resolve to JavaScript files.
+
+| Change | Reason |
+|---|---|
+| Use `npm ci` and a slim runtime image | Make dependency installation reproducible and reduce the production image |
+| Run migrations as a one-shot service | Keep Prisma CLI out of the API runtime while still deploying schema migrations |
+| Gate migrations and API startup on database health; gate API startup on migration success | Prevent the API from starting before its database is ready and schema is current |
+| Require runtime `POSTGRES_PASSWORD` and `JWT_SECRET`; exclude local env files from the build context | Keep secrets out of committed files and image layers, and fail clearly when required values are missing |
+| Rewrite relative import extensions in the build output | Ensure compiled imports, including Prisma-generated imports, resolve at runtime |
+
+Image sizes were measured on the same Linux/amd64 architecture:
+
+| Image | Size |
+|---|---:|
+| API image before the M6 Docker changes | 2,557,175,603 bytes |
+| API runtime image after the M6 Docker changes | 512,410,728 bytes |
+| Reduction | 2,044,764,875 bytes (about 80%) |
+
+Verification performed:
+
+- `docker compose config --quiet` passed.
+- A cold start against an isolated database applied one migration; the database and API health checks passed.
+- Starting and restarting with the existing database volume preserved all 100 employee records. The API health check and sign-in passed.
+- A later `docker compose up -d --build` completed with the migration service exiting successfully; `/health` reported both API and database as `ok`, and sign-in worked.
+
+Deployment assumptions and remaining checks:
+
+- Set `POSTGRES_PASSWORD` and `JWT_SECRET` in the private root `.env`. For an existing `pgdata` volume, `POSTGRES_PASSWORD` must match the password used to initialize that volume. Supply secrets through the deployment platform's secret mechanism outside local development.
+- `npm run db:load` empties tables before reloading data. Do not run it against a database whose existing data must be retained.
+- An independent fresh-checkout setup walkthrough by M1 and the configuration review by M5 are still pending.
+- A dependency audit reported three high-severity findings involving `effect`. The suggested automatic remediation downgraded Prisma, so it was not applied; recheck and resolve this before production deployment.
 
 ## Test accounts
 
@@ -126,7 +172,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 
 | Command | Where | What it does |
 |---|---|---|
-| `docker compose up -d` | root | Starts the database and the API |
+| `docker compose up -d` | root | Starts the database, migration job and API |
 | `docker compose down` | root | Stops them. Your data stays |
 | `docker compose logs api` | root | Shows the API's log |
 | `npm run db:load` | root | Loads all data again. It empties the tables first |
@@ -139,12 +185,12 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 You may want to run the API on your machine while you work on it.
 
 1. Stop the API container: `docker compose stop api`
-2. In `api/.env`, change `@db:5432` to `@localhost:5433`.
+2. In `api/.env`, set `DATABASE_URL` to use `localhost:5433` and the root `.env` database password. Set `JWT_SECRET` in `api/.env`.
 3. In `api/`, run `npm install`, then `npm run dev`.
 
 ### Connect to the database
 
-Use any PostgreSQL client with host `localhost`, port `5433`, database `hris`, user `hris`, password `hris_password`.
+Use any PostgreSQL client with host `localhost`, port `5433`, database `hris`, user `hris`, and the password in the root `.env` file.
 Or run `docker compose exec db psql -U hris -d hris`.
 
 ## Documentation

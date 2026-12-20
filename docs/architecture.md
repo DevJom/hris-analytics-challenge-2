@@ -11,7 +11,7 @@
 
 - PostgreSQL 17 in Docker. Inside Docker it is `db:5432`. From your machine it is `localhost:5433`.
 - Data is kept in the Docker volume `pgdata`, so it survives `docker compose down`.
-- The tables are made by Prisma migrations in `api/prisma/migrations`. The API applies them when it starts.
+- The tables are made by Prisma migrations in `api/prisma/migrations`. The one-shot `migrate` service applies them after the database is ready and before the API starts.
 - `db/data/` holds the data as gzipped CSV files, one per table. `db/load.sh` loads them with PostgreSQL's `COPY`. `db/check.sql` checks the loaded data.
 
 ### API (`api` service)
