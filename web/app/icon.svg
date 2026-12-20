@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <defs>
-    <linearGradient id="stem" x2="0" y2="1">
-      <stop stop-color="#24b4a7"/>
-      <stop offset=".55" stop-color="#159d96"/>
-      <stop offset="1" stop-color="#23bdb1"/>
-    </linearGradient>
-    <linearGradient id="ribbon" x1="0" y1="0" x2=".35" y2="1">
-      <stop stop-color="#39bdbd"/>
-      <stop offset=".5" stop-color="#56c6cb"/>
-      <stop offset=".8" stop-color="#60b7dd"/>
-      <stop offset="1" stop-color="#66bde6"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#stem)" d="M0 4h11v23L0 37Z"/>
-  <path fill="url(#ribbon)" d="M4 20 23 2h17L22 20l18 18H23Z"/>
-  <path fill="#0b817e" opacity=".32" d="m4 20 7-6.63v13.26Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="stem" x2="0" y2="1"><stop stop-color="#24b4a7"/><stop offset=".55" stop-color="#159d96"/><stop offset="1" stop-color="#23bdb1"/></linearGradient><linearGradient id="ribbon" x1="0" x2=".35" y1="0" y2="1"><stop stop-color="#39bdbd"/><stop offset=".5" stop-color="#56c6cb"/><stop offset=".8" stop-color="#60b7dd"/><stop offset="1" stop-color="#66bde6"/></linearGradient></defs><path fill="url(#stem)" d="M0 4h11v23L0 37Z"/><path fill="url(#ribbon)" d="M4 20 23 2h17L22 20l18 18H23Z"/><path fill="#0b817e" d="m4 20 7-6.63v13.26Z" opacity=".32"/></svg>
