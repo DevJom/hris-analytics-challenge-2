@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, LogOut, Menu, UsersRound, X } from 'lucide-react';
+import { LayoutDashboard, LogOut, Menu, Target, UsersRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { logout } from '../login/actions';
@@ -12,6 +12,7 @@ import { logout } from '../login/actions';
 const links = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/employees', label: 'Employees', icon: UsersRound },
+  { href: '/goals', label: 'Goals', icon: Target },
 ];
 
 const sidebarTheme = 'bg-linear-to-b from-brand-teal to-brand-deep text-brand-foreground';
