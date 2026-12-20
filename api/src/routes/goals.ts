@@ -31,7 +31,7 @@ goalsRouter.get('/goals', requireAuth, async (req, res) => {
       ...(role === 'team_lead' && { leadEmployeeId: employeeId }),
       ...(team && { id: Number(team) }),
     },
-    select: { id: true, name: true, department: { select: { name: true } } },
+    select: { id: true, name: true, leadEmployeeId: true, department: { select: { name: true } } },
     orderBy: { name: 'asc' },
   });
   if (team && !teams.length) {
@@ -93,7 +93,7 @@ goalsRouter.get('/goals', requireAuth, async (req, res) => {
       return {
         id: t.id, name: t.name, department: t.department.name, memberCount: members.length,
         goals: assessGoals(targets.filter(g => g.teamId === t.id), members.map(p => observations.get(p.id)!)),
-        ...(showMembers && { members: members.map(member) }),
+        ...(showMembers && { members: members.map(p => ({ ...member(p), isTeamLead: p.id === t.leadEmployeeId })) }),
       };
     }),
   });

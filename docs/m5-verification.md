@@ -109,8 +109,22 @@ does not count denied attempts or unique HTTP requests. Audit IDs remain
 decimal strings, and Manila calendar boundaries are applied to date filters
 and today's count. The API suite includes 30 audit endpoint cases and the web
 suite includes 10 dashboard cases. The seeded privacy API suite includes one
-real audit endpoint integration case. All 636 tests across the four latest
-suites passed.
+real audit endpoint integration case. All 636 tests across the four suites
+passed at that checkpoint.
+
+## Final merge integration
+
+After resolving the incoming `dev` conflicts, the API suite passed 506 tests
+in 17 files and the web suite passed 152 tests in 12 files. Six privacy
+database tests and five seeded privacy API tests passed against a new,
+isolated PostgreSQL container. One incoming goals PostgreSQL test passed
+against another disposable database. The five Vitest suites contain 670
+distinct passing tests. The incoming analytics PostgreSQL fixture and the
+isolated synthetic data checks also passed. API and web lint, typecheck and builds passed;
+Prisma validation and Docker Compose configuration passed. The API and
+migration images built, and an isolated Node 22 Compose project reached a
+healthy API state with the encryption key and seed mount available. Local
+Node tests used Node 24 because Node 22 was not installed on the host.
 
 ## Outstanding verification
 

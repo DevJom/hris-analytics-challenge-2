@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  canViewMembers, goalContext, goalMetrics, goalMonthLabel, goalStatusLabel, goalTarget, goalValue,
+  canViewMembers, defaultGoalListFilters, filterGoalMembers, filterGoalTeams, goalContext, goalMetrics, goalMonthLabel, goalStatusLabel, goalTarget, goalValue, hasGoalListFilters,
   goalsHref, isGoalRole, manilaGoalMonth, parseGoalFilters, personalGoalResults, selectedGoalTeam,
   summarizeGoals, validGoalMonth, visibleGoalTeams,
-  type GoalResult, type GoalsResponse, type GoalViewer,
+  type GoalMember, type GoalResult, type GoalsResponse, type GoalViewer,
 } from '../lib/goals';
 import { GoalBreakdownSection, GoalSkeleton } from '../app/(app)/goals/goal-breakdown-section';
+import { GoalMemberList } from '../app/(app)/goals/goal-member-list';
 
 const viewer: GoalViewer = { employeeNo: 'SYN-001', name: 'Sample Agent', initials: 'SA', role: 'employee' };
 const attendance: GoalResult = { metric: 'attendance_rate', actual: 95, target: 95, status: 'on_track', attendance: { workedDays: 19, expectedDays: 20 } };
@@ -24,6 +25,92 @@ const data: GoalsResponse = {
 };
 
 describe('Goals frontend', () => {
+  const members: GoalMember[] = [
+    { employeeNo: 'SYN-3', name: 'Zara Cruz', isTeamLead: true, goals: [] },
+    { employeeNo: 'SYN-2', name: 'Bea Reyes', goals: [] },
+    { employeeNo: 'SYN-1', name: 'Ana Peña', goals: [] },
+  ];
+  const rankedMembers: GoalMember[] = [
+    { employeeNo: 'SYN-Z', name: 'Zara', isTeamLead: true, goals: [attendance] },
+    { employeeNo: 'SYN-B', name: 'Bea', goals: [late, { ...attendance, actual: 90, status: 'behind' }, missing] },
+    { employeeNo: 'SYN-A', name: 'Ana', goals: [late] },
+    { employeeNo: 'SYN-N', name: 'Nia', goals: [missing] },
+  ];
+
+  it('combines name and status filters and keeps missing data separate from behind goals', () => {
+    expect(filterGoalMembers(rankedMembers, '', 'behind').map(member => member.name)).toEqual(['Ana', 'Bea']);
+    expect(filterGoalMembers(rankedMembers, 'BEA', 'behind').map(member => member.name)).toEqual(['Bea']);
+    expect(filterGoalMembers(rankedMembers, 'Zara', 'behind')).toEqual([]);
+    expect(filterGoalMembers(rankedMembers, '', 'no_data').map(member => member.name)).toEqual(['Bea', 'Nia']);
+    expect(filterGoalMembers(rankedMembers, '', 'on_track').map(member => member.name)).toEqual(['Zara']);
+    expect(filterGoalMembers(members, '', 'on_track')).toEqual([]);
+  });
+
+  it('ranks by goal counts with alphabetical ties and overrides leader pinning only for explicit sorts', () => {
+    expect(filterGoalMembers(rankedMembers, '', 'all', 'behind').map(member => member.name)).toEqual(['Bea', 'Ana', 'Nia', 'Zara']);
+    expect(filterGoalMembers(rankedMembers, '', 'all', 'on_track').map(member => member.name)).toEqual(['Zara', 'Ana', 'Bea', 'Nia']);
+    expect(filterGoalMembers(rankedMembers, '', 'all', 'name').map(member => member.name)).toEqual(['Ana', 'Bea', 'Nia', 'Zara']);
+    expect(filterGoalMembers(rankedMembers, '')[0].name).toBe('Zara');
+    expect(rankedMembers.map(member => member.name)).toEqual(['Zara', 'Bea', 'Ana', 'Nia']);
+  });
+
+  it('applies the same status and ranking rules to teams without changing goal actuals or scope', () => {
+    const teams = rankedMembers.map((member, index) => ({ id: index + 1, name: member.name, goals: member.goals }));
+    expect(filterGoalTeams(teams, '', 'behind', 'behind').map(team => team.name)).toEqual(['Bea', 'Ana']);
+    expect(filterGoalTeams(teams, '', 'on_track').map(team => team.name)).toEqual(['Zara']);
+    expect(filterGoalTeams(teams, '', 'no_data').map(team => team.name)).toEqual(['Bea', 'Nia']);
+    expect(filterGoalTeams([], '', 'behind', 'behind')).toEqual([]);
+    expect(filterGoalTeams(teams, '', 'all', 'name').map(team => team.name)).toEqual(['Ana', 'Bea', 'Nia', 'Zara']);
+    expect(teams[1].goals[1].actual).toBe(90);
+  });
+
+  it('detects each non-default filter and restores the exact default state', () => {
+    expect(hasGoalListFilters(defaultGoalListFilters)).toBe(false);
+    expect(defaultGoalListFilters).toEqual({ query: '', status: 'all', sort: 'default' });
+    expect(hasGoalListFilters({ ...defaultGoalListFilters, query: ' ' })).toBe(true);
+    expect(hasGoalListFilters({ ...defaultGoalListFilters, status: 'behind' })).toBe(true);
+    expect(hasGoalListFilters({ ...defaultGoalListFilters, sort: 'name' })).toBe(true);
+  });
+
+  it('places the assigned leader first then sorts by displayed full name without mutating the response', () => {
+    expect(filterGoalMembers(members, '').map(member => member.name)).toEqual(['Zara Cruz', 'Ana Peña', 'Bea Reyes']);
+    expect(members.map(member => member.name)).toEqual(['Zara Cruz', 'Bea Reyes', 'Ana Peña']);
+  });
+
+  it('matches member names immediately regardless of case, accents, spacing or name order', () => {
+    expect(filterGoalMembers(members, '  PENA   aNA ').map(member => member.employeeNo)).toEqual(['SYN-1']);
+    expect(filterGoalMembers(members, 'cruz').map(member => member.employeeNo)).toEqual(['SYN-3']);
+    expect(filterGoalMembers(members, 'not a member')).toEqual([]);
+    expect(filterGoalMembers(members, '  ')).toHaveLength(3);
+  });
+
+  it('does not guess leadership from job titles or add a leader absent from the member list', () => {
+    const supplied = members.slice(1).map(member => ({ ...member, position: 'Team lead' }));
+    expect(filterGoalMembers(supplied, '').map(member => member.name)).toEqual(['Ana Peña', 'Bea Reyes']);
+    expect(filterGoalMembers([], '')).toEqual([]);
+  });
+
+  it('searches only supplied teams without changing their order, memberships or goal values', () => {
+    expect(filterGoalTeams(data.teams, ' TEAM   b ')).toEqual([data.teams[1]]);
+    expect(filterGoalTeams(data.teams, '')).toEqual(data.teams);
+    expect(filterGoalTeams(data.teams, 'unavailable team')).toEqual([]);
+    expect(filterGoalTeams(visibleGoalTeams(data, 'employee'), 'Team')).toEqual([]);
+    expect(filterGoalTeams(visibleGoalTeams(data, 'admin'), 'Team A')[0]).not.toHaveProperty('members');
+  });
+
+  it('renders the shared member search with an accessible label, leader badge and alphabetical rows', () => {
+    const html = renderToStaticMarkup(createElement(GoalMemberList, { members, teamName: 'Sample team' }));
+    expect(html).toContain('type="search"');
+    expect(html).toContain('for="goal-member-search"');
+    expect(html).toContain('aria-controls="goal-member-results"');
+    expect(html).toContain('goal-member-search-status');
+    expect(html).toContain('goal-member-search-sort');
+    expect(html).toMatch(/disabled=""[^>]*>Clear filters/);
+    expect(html).toContain('Team lead');
+    expect(html.indexOf('Zara Cruz')).toBeLessThan(html.indexOf('Ana Peña'));
+    expect(html.indexOf('Ana Peña')).toBeLessThan(html.indexOf('Bea Reyes'));
+    expect(html).not.toContain('Apply');
+  });
   it('labels all seven metrics with the documented units and directions', () => {
     expect(goalMetrics.map(metric => [metric.code, metric.unit, metric.higherIsBetter])).toEqual([
       ['attendance_rate', '%', true], ['late_days', 'days', false], ['avg_reply_time', 'sec', false],

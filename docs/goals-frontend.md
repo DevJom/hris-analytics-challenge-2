@@ -17,6 +17,63 @@ with multiple permitted teams can use the dropdown to switch teams. Returning to
 All teams restores the cards and hides the dropdown.
 See [monthly API](metrics.md#monthly-api) for the current behavior.
 
+### Search and member order
+
+Team cards and the shared Member performance section have search-as-you-type
+fields below their headings. Matching uses the displayed name, ignores case,
+accents and extra whitespace, and accepts name words in either order. Counts show
+matching results out of the supplied total; clearing the field restores the list.
+Search filters only API-authorized results and does not change overview metrics,
+month/team selection, membership, goal assessments or role access. No Apply button
+or additional request is needed. An empty search result has its own message.
+
+Members appear with the selected team's assigned leader first, followed by
+alphabetical displayed full names. The API adds `isTeamLead` to existing authorized
+member objects, comparing their ID with that team's `leadEmployeeId`; it adds no
+query, extra member, exposed internal ID or broader permission. If the leader is
+not a member, nobody is inserted. Older responses without the flag sort normally.
+The leader receives a small Team lead label. The member search resets when opening
+a different team; team search is retained when returning to the gallery. Admin
+continues to see team aggregates without the member section.
+
+Both lists also share Status and Sort by controls. They apply immediately, together
+with name search. Status supports all results, any Behind goal, every supplied goal
+On track (requires at least one goal), and any No data goal. Missing measurements
+are not counted as Behind. Most behind/on-track sorts count goal assessments,
+with alphabetical ties; they do not compare raw values across different metrics.
+Explicit sorting overrides leader pinning while keeping the leader badge visible.
+The default member order remains leader first, then displayed full name.
+
+Clear filters resets only its own list's search, status and ordering. It is disabled
+at the defaults and never changes the month, selected team, view or overall KPI
+summary. Each control has a label and updates the matching count. The same filter
+bar is reused for team cards and authorized member lists. No API change is needed
+for this extension.
+
+Verification for this change (20 December 2026): focused tests pass with
+`npm --prefix web test -- test/goals.test.ts` (27 cases) and
+`npm --prefix api test -- test/goals.test.ts` (20 cases). Both packages' full
+`lint`, `typecheck` and `test` commands pass: 142 web tests and 418 API tests.
+Commands ran through the checkout's local Node 22 wrapper on D:.
+
+Four local browser scenarios pass against the connected API: HR live team/member
+search and ordering, mobile member layout, Admin search without member disclosure,
+and Team Lead member search/order. They cover typing and clearing without Apply,
+case-insensitive matching, no-match messages, retained input focus and opening
+filtered member rows. The extended run also checks combined status/name filters,
+count-based team ranking, alphabetical member sorting, and Clear filters restoring
+the search, status and default order while retaining the selected month/team URL.
+Clearing returns focus to search. Default member ordering is restored for HR and
+Team Lead views. Sample-data screenshots remain local in
+`.tools/goals-search-evidence/` for review and attachment to the PR. The database
+was not reloaded; only the local API image was rebuilt for the new flag.
+
+AI verification corrections: the first cold API/page request temporarily failed;
+the warmed API and page were checked directly before rerunning the browser checks.
+The initial browser assertion selected goal-count text along with member names;
+its selector was narrowed to the member identity before the successful run.
+No production behavior was changed to bypass either check.
+
 ## Original M8 handoff before connection
 
 <details>

@@ -1,7 +1,10 @@
 .env
 .env.*
-node_modules
-dist
 .git
+coverage
+dist
+node_modules
 src/generated
+test
 *.log
+*.tsbuildinfo

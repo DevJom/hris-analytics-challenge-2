@@ -19,6 +19,10 @@ export function validateJwtSecret(): string {
   return secret;
 }
 
+export function assertAuthConfig(): void {
+  validateJwtSecret();
+}
+
 export function signToken(user: SessionUser): string {
   return jwt.sign({ employeeId: user.employeeId, role: user.role }, validateJwtSecret(), {
     subject: String(user.userId),

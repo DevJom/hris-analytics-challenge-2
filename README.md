@@ -14,7 +14,7 @@ All people, companies and numbers in this project are made up.
 | `web/` | Frontend. Next.js, TypeScript and Tailwind. Runs on your machine. |
 | `db/` | Data files, the loader and the data check. |
 | `docs/` | Data dictionary, payroll rules, metric definitions and architecture. |
-| `docker-compose.yml` | Starts the database and the API. |
+| `docker-compose.yml` | Starts the database, migration job and API. |
 
 Read [ASSIGNMENT.md](ASSIGNMENT.md) for the task. To work on it, fork this repo and open pull requests into its `dev` branch, as [CONTRIBUTING.md](CONTRIBUTING.md) explains.
 
@@ -29,37 +29,45 @@ These ports must be free: `5433` (database), `4000` (API) and `3000` (web).
 
 ## Set up
 
-Employee personal information needs a dedicated encryption key and a separate
-JWT signing secret in `api/.env`. Create them in step 1 below. See [Employee Data Privacy](#employee-data-privacy)
+Employee personal information needs a dedicated encryption key. Compose also
+needs separate database and JWT secrets. Create them in step 1 below. See [Employee Data Privacy](#employee-data-privacy)
 for upgrade and reload instructions.
 
 Clone your fork first. Run every command from the repo's root folder unless a step says otherwise.
 
-1. Create the API settings file:
+1. Copy the example settings files:
 
    ```sh
+   cp .env.example .env
    cp api/.env.example api/.env
    node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='api/.env';let s=fs.readFileSync(p,'utf8');for(const name of ['PERSONAL_INFO_ENCRYPTION_KEY','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('base64');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
+   node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='.env';let s=fs.readFileSync(p,'utf8');for(const name of ['POSTGRES_PASSWORD','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('hex');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
    ```
 
-   The second command writes missing random values without displaying them or
-   replacing existing values. Retain both values for restarts and upgrades.
+   The commands write missing random values without displaying or replacing
+   existing values. Keep both files private. For an existing `pgdata` volume,
+   `POSTGRES_PASSWORD` must match the password used to initialize it; do not
+   generate a different value for that volume. Compose supplies the database
+   URL and JWT secret at runtime. A direct local API run uses values in
+   `api/.env`. Preserve the encryption key across restarts and upgrades.
 
-2. Start the database and the API. The first run downloads and builds images, so it takes a few minutes.
+2. Start the database, migration job and API. The first run downloads and builds images, so it takes a few minutes. The migration job waits for PostgreSQL to report ready; the API waits for migrations to complete successfully.
 
    ```sh
    docker compose up -d --build
    ```
 
-3. Check that the API is up. Open <http://localhost:4000/health> in a browser, or run:
+3. Check that the database and API are healthy. The one-shot `migrate` service should show `Exited (0)`:
 
    ```sh
+   docker compose ps
    curl http://localhost:4000/health
    ```
 
    You should see `{"status":"ok","database":"ok"}`.
 
-4. Load the synthetic data into a disposable database. This empties the seed tables.
+4. Load the synthetic data only into a fresh or disposable database. This
+   empties the seed tables; skip it when keeping existing data.
 
    ```sh
    npm run db:load
@@ -95,19 +103,17 @@ Each personal field uses Node.js AES-256-GCM with a fresh random 12-byte IV and
 a 16-byte authentication tag. Stored text has a versioned `v1` envelope. The
 dedicated `PERSONAL_INFO_ENCRYPTION_KEY` must be canonical Base64 encoding of
 exactly 32 random bytes. `JWT_SECRET` is also required for authentication and
-must contain at least 32 bytes from a separate random value. Neither has a hardcoded fallback. Put both in
-ignored `api/.env`, keep secure backups outside Git, and reuse them after every restart
-or upgrade. Losing or changing it makes existing encrypted records unreadable.
-For a new installation, first copy `api/.env.example` as shown in [Set up](#set-up),
-then run this command from the root. It writes missing values without printing
-or replacing an existing value:
+must contain at least 32 bytes from a separate random value. Neither has a
+hardcoded fallback. Compose reads `JWT_SECRET` from the ignored root `.env` and
+`PERSONAL_INFO_ENCRYPTION_KEY` from ignored `api/.env`. Keep secure backups
+outside Git. Losing or changing the encryption key makes existing records
+unreadable.
+For a new installation, use the commands in [Set up](#set-up). They write
+missing values without printing or replacing existing values.
 
-```sh
-node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='api/.env';let s=fs.readFileSync(p,'utf8');for(const name of ['PERSONAL_INFO_ENCRYPTION_KEY','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('base64');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
-```
-
-Docker Compose passes `api/.env` to the API container and mounts the compressed
-seed files read-only. On a **fresh disposable database**, these root commands
+Docker Compose passes `api/.env` to the API container, overrides its database
+URL and JWT secret from the root `.env`, and mounts the compressed seed files
+read-only. On a **fresh disposable database**, these root commands
 build and start the services, load encrypted personal records with the other
 synthetic data, and check the loaded rows:
 
@@ -131,8 +137,8 @@ docker compose up -d db
 docker compose up -d --build api
 ```
 
-The API container runs `prisma migrate deploy` before starting. The API then
-converts any plaintext personal rows in one database transaction, verifies
+The one-shot `migrate` service runs `prisma migrate deploy` before the API
+starts. The API then converts any plaintext personal rows in one database transaction, verifies
 round trips, and starts listening only after conversion succeeds. Encrypted
 rows are authenticated and left unchanged. An interruption rolls the
 transaction back; restart the API with the same key to retry. For a local API
@@ -181,15 +187,49 @@ isolated disposable PostgreSQL databases; see [data privacy testing](docs/data-p
 before running them. For schema validation, run `cd api` followed by
 `npx prisma validate`.
 
-If startup reports a missing `JWT_SECRET`, generate it in `api/.env` without
-replacing the encryption key. If startup reports a personal information
-migration failure, check that the original key is still configured and that
+If Compose reports a missing `JWT_SECRET` or `POSTGRES_PASSWORD`, configure
+the root `.env`; for a direct API run, configure `api/.env`. If startup reports
+a personal information migration failure, check that the original key is still configured and that
 the database has the new migrations.
 If `db:load` fails after emptying tables, rerun it only against that disposable
 database after fixing the cause. A failed key, decryption or audit operation
 never returns plaintext or ciphertext through the employee API. See the
 [technical privacy documentation](docs/data-privacy.md) and
 [M5 verification report](docs/m5-verification.md) for details.
+
+### Docker implementation and verification
+
+The API image uses a multi-stage Node 22 build. The dedicated migration image retains the Prisma CLI, while the API runtime installs production dependencies only and runs as the non-root `node` user. Relative TypeScript import extensions are rewritten during compilation so emitted Prisma imports resolve to JavaScript files.
+
+| Change | Reason |
+|---|---|
+| Use `npm ci` and a slim runtime image | Make dependency installation reproducible and reduce the production image |
+| Run migrations as a one-shot service | Keep Prisma CLI out of the API runtime while still deploying schema migrations |
+| Gate migrations and API startup on database health; gate API startup on migration success | Prevent the API from starting before its database is ready and schema is current |
+| Require runtime `POSTGRES_PASSWORD` and `JWT_SECRET`; exclude local env files from the build context | Keep secrets out of committed files and image layers, and fail clearly when required values are missing |
+| Rewrite relative import extensions in the build output | Ensure compiled imports, including Prisma-generated imports, resolve at runtime |
+
+Image sizes were measured on the same Linux/amd64 architecture:
+
+| Image | Size |
+|---|---:|
+| API image before the M6 Docker changes | 2,557,175,603 bytes |
+| API runtime image after the M6 Docker changes | 512,410,728 bytes |
+| Reduction | 2,044,764,875 bytes (about 80%) |
+
+Verification performed:
+
+- `docker compose config --quiet` passed.
+- A cold start against an isolated database applied one migration; the database and API health checks passed.
+- Starting and restarting with the existing database volume preserved all 100 employee records. The API health check and sign-in passed.
+- A later `docker compose up -d --build` completed with the migration service exiting successfully; `/health` reported both API and database as `ok`, and sign-in worked.
+
+Deployment assumptions and remaining checks:
+
+- Set `POSTGRES_PASSWORD` and `JWT_SECRET` in the private root `.env`. For an existing `pgdata` volume, `POSTGRES_PASSWORD` must match the password used to initialize that volume. Supply secrets through the deployment platform's secret mechanism outside local development.
+- `npm run db:load` empties tables before reloading data. Do not run it against a database whose existing data must be retained.
+- An independent fresh-checkout setup walkthrough by M1 remains pending.
+- A dependency audit reported three high-severity findings involving `effect`. The suggested automatic remediation downgraded Prisma, so it was not applied; recheck and resolve this before production deployment.
 
 ## Test accounts
 
@@ -267,6 +307,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /employees/:id` | One employee |
 | `GET /audit-logs` | Active Admin only. Filtered, paginated disclosure records and four summary counts |
 | `GET /employees/:id/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` | Messages sent and idle minutes per day |
+| `GET /dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD` | [Team and person summaries, trends, filters and access](docs/dashboard-api.md) |
 | `GET /payroll/preview?employeeId=&periodId=` | Pay for one employee and one pay period |
 | `GET /payroll/summary?periodId=` | Pay for every employee in one pay period. Active HR and Admin only |
 
@@ -276,7 +317,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 
 Only active HR and admin users can call it. The role is checked in the database on every call, not only in the token.
 
-Provide a private, deployment-specific `JWT_SECRET` through runtime configuration before making the API accessible to other users. Use the starter's default key only for local development with synthetic data.
+Provide a private, deployment-specific `JWT_SECRET` through runtime configuration. The API has no default signing key.
 
 Amounts are pesos, written as JSON numbers rounded to two decimals. Each pay line is worked out in whole centavos and rounded once, half up, to the nearest centavo. Gross, taxable and net pay are sums of those rounded lines. Minutes and days are whole numbers.
 
@@ -428,7 +469,7 @@ Results on the seed data (December 2026):
 
 | Command | Where | What it does |
 |---|---|---|
-| `docker compose up -d` | root | Starts the database and the API |
+| `docker compose up -d` | root | Starts the database, migration job and API |
 | `docker compose down` | root | Stops them. Your data stays |
 | `docker compose logs api` | root | Shows the API's log |
 | `npm run db:load` | root | Loads all data again. It empties the tables first |
@@ -441,12 +482,12 @@ Results on the seed data (December 2026):
 You may want to run the API on your machine while you work on it.
 
 1. Stop the API container: `docker compose stop api`
-2. In `api/.env`, change `@db:5432` to `@localhost:5433`.
+2. In `api/.env`, set `DATABASE_URL` to use `localhost:5433` and the root `.env` database password. Set `JWT_SECRET` in `api/.env`.
 3. In `api/`, run `npm install`, then `npm run dev`.
 
 ### Connect to the database
 
-Use any PostgreSQL client with host `localhost`, port `5433`, database `hris`, user `hris`, password `hris_password`.
+Use any PostgreSQL client with host `localhost`, port `5433`, database `hris`, user `hris`, and the password in the root `.env` file.
 Or run `docker compose exec db psql -U hris -d hris`.
 
 ## Documentation

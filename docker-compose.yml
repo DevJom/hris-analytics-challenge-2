@@ -5,23 +5,55 @@ services:
     image: postgres:17
     environment:
       POSTGRES_USER: hris
-      POSTGRES_PASSWORD: hris_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set_POSTGRES_PASSWORD_in_.env}
       POSTGRES_DB: hris
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db:/seed:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      target: runtime
     env_file: ./api/.env
     volumes:
       - ./db/data:/seed-data:ro
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://hris:${POSTGRES_PASSWORD:?Set_POSTGRES_PASSWORD_in_.env}@db:5432/hris
+      JWT_SECRET: ${JWT_SECRET:?Set_JWT_SECRET_in_.env}
     ports:
       - "4000:4000"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  migrate:
+    build:
+      context: ./api
+      target: migrate
+    env_file: ./api/.env
+    environment:
+      DATABASE_URL: postgresql://hris:${POSTGRES_PASSWORD:?Set_POSTGRES_PASSWORD_in_.env}@db:5432/hris
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

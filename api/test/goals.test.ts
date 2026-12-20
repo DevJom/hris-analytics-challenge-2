@@ -117,4 +117,24 @@ describe('GET /goals', () => {
       .toEqual({ month: '2026-12', availableMonths: ['2026-11', '2026-06'], personal: null, teams: [] });
     expect(db.$queryRaw).not.toHaveBeenCalled();
   });
+  it.each(['hr', 'team_lead'])('identifies the assigned lead within authorized members for %s', async role => {
+    db.user.findUnique.mockResolvedValue({ employeeId: 1, role, isActive: true });
+    db.team.findMany.mockResolvedValue([{ id: 2, name: 'Test', leadEmployeeId: 1, department: { name: 'Support' } }]);
+    const data = await (await fetch(url + '?month=2026-06&team=2', { headers })).json();
+    expect(data.teams[0].members).toHaveLength(1);
+    expect(data.teams[0].members[0]).toMatchObject({ employeeNo: 'TEST-1', isTeamLead: true });
+    expect(data.teams[0]).not.toHaveProperty('leadEmployeeId');
+    expect(db.team.findMany).toHaveBeenCalledWith(expect.objectContaining({ select: expect.objectContaining({ leadEmployeeId: true }) }));
+  });
+  it('does not add an out-of-team leader to membership or expose leader metadata to Admin', async () => {
+    db.user.findUnique.mockResolvedValue({ employeeId: 1, role: 'hr', isActive: true });
+    db.team.findMany.mockResolvedValue([{ id: 2, name: 'Test', leadEmployeeId: 999, department: { name: 'Support' } }]);
+    const data = await (await fetch(url + '?team=2', { headers })).json();
+    expect(data.teams[0].members).toHaveLength(1);
+    expect(data.teams[0].members[0].isTeamLead).toBe(false);
+    db.user.findUnique.mockResolvedValue({ employeeId: 1, role: 'admin', isActive: true });
+    const admin = await (await fetch(url + '?team=2', { headers })).json();
+    expect(admin.teams[0]).not.toHaveProperty('members');
+    expect(admin.teams[0]).not.toHaveProperty('leadEmployeeId');
+  });
 });

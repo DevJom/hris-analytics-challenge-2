@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
-import { signToken, validateJwtSecret, verifyToken } from '../src/lib/auth.js';
+import { assertAuthConfig, signToken, verifyToken } from '../src/lib/auth.js';
+import { validateJwtSecret } from '../src/lib/auth.js';
 
 describe('auth tokens', () => {
   it('round-trips the signed-in user', () => {
@@ -20,9 +21,11 @@ describe('auth tokens', () => {
     delete process.env.JWT_SECRET;
     try {
       expect(() => validateJwtSecret()).toThrow('JWT_SECRET is required.');
+      expect(assertAuthConfig).toThrow('JWT_SECRET is required.');
       expect(() => signToken({ userId: 7, employeeId: 7, role: 'hr' })).toThrow('JWT_SECRET is required.');
       process.env.JWT_SECRET = 'too-short';
       expect(() => validateJwtSecret()).toThrow('JWT_SECRET must be at least 32 bytes.');
+      expect(assertAuthConfig).toThrow('JWT_SECRET must be at least 32 bytes.');
     } finally {
       if (configured === undefined) delete process.env.JWT_SECRET;
       else process.env.JWT_SECRET = configured;

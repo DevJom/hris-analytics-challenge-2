@@ -1,6 +1,13 @@
 export type GoalRole = 'employee' | 'team_lead' | 'hr' | 'admin';
 export type GoalView = 'self' | 'team';
 export type GoalStatus = 'on_track' | 'behind' | 'no_data';
+export type GoalListStatus = 'all' | GoalStatus;
+export type GoalListSort = 'default' | 'behind' | 'on_track' | 'name';
+export interface GoalListFilters { query: string; status: GoalListStatus; sort: GoalListSort }
+export const defaultGoalListFilters: GoalListFilters = { query: '', status: 'all', sort: 'default' };
+export function hasGoalListFilters(filters: GoalListFilters): boolean {
+  return filters.query !== '' || filters.status !== 'all' || filters.sort !== 'default';
+}
 
 export const goalMetrics = [
   { code: 'attendance_rate', name: 'Attendance rate', shortName: 'Attendance', unit: '%', higherIsBetter: true, perMember: false },
@@ -27,6 +34,7 @@ export interface GoalMember {
   employeeNo: string;
   name: string;
   position?: string;
+  isTeamLead?: boolean;
   goals: GoalResult[];
 }
 
@@ -118,6 +126,41 @@ export function visibleGoalTeams(data: GoalsResponse, role: GoalRole): GoalTeam[
 export function selectedGoalTeam(teams: GoalTeam[], teamId: number | null): GoalTeam | undefined {
   if (teamId !== null) return teams.find(team => team.id === teamId);
   return teams.length === 1 ? teams[0] : undefined;
+}
+
+function matchesGoalSearch(name: string, query: string): boolean {
+  const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en-PH');
+  const words = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const normalizedName = normalize(name);
+  return words.every(word => normalizedName.includes(word));
+}
+
+function matchesGoalListStatus(goals: GoalResult[], status: GoalListStatus): boolean {
+  const counts = summarizeGoals(goals);
+  if (status === 'all') return true;
+  if (status === 'on_track') return counts.total > 0 && counts.on_track === counts.total;
+  return counts[status] > 0;
+}
+
+function compareGoalRows(left: { name: string; goals: GoalResult[] }, right: { name: string; goals: GoalResult[] }, sort: GoalListSort): number {
+  if (sort === 'behind' || sort === 'on_track') {
+    const difference = summarizeGoals(right.goals)[sort] - summarizeGoals(left.goals)[sort];
+    if (difference) return difference;
+  }
+  return left.name.localeCompare(right.name, 'en-PH', { sensitivity: 'base', numeric: true });
+}
+
+export function filterGoalTeams(teams: GoalTeam[], query: string, status: GoalListStatus = 'all', sort: GoalListSort = 'default'): GoalTeam[] {
+  const filtered = teams.filter(team => matchesGoalSearch(team.name, query) && matchesGoalListStatus(team.goals, status));
+  return sort === 'default' ? filtered : filtered.sort((left, right) => compareGoalRows(left, right, sort) || left.id - right.id);
+}
+
+/** Only sort/filter supplied members; leadership never adds a person to the team. */
+export function filterGoalMembers(members: GoalMember[], query: string, status: GoalListStatus = 'all', sort: GoalListSort = 'default'): GoalMember[] {
+  return members.filter(member => matchesGoalSearch(member.name, query) && matchesGoalListStatus(member.goals, status)).sort((left, right) =>
+    (sort === 'default' ? Number(Boolean(right.isTeamLead)) - Number(Boolean(left.isTeamLead)) : 0)
+    || compareGoalRows(left, right, sort)
+    || left.employeeNo.localeCompare(right.employeeNo, 'en-PH', { numeric: true }));
 }
 
 export function goalStatus(goal: GoalResult): GoalStatus {
