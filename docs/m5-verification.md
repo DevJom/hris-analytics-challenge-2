@@ -37,24 +37,25 @@ raw ciphertext, tags or the `isEncrypted` marker in employee responses.
 | Area | Files |
 |---|---|
 | Encryption, authorization, masking, serialization, audit | `api/src/lib/encryption.ts`, `personal-info-access.ts`, `masking.ts`, `personal-info-serializer.ts`, `personal-info-audit.ts` |
-| API, authentication and startup | `api/src/routes/employees.ts`, `api/src/lib/auth.ts`, `api/src/server.ts` |
+| API, authentication and startup | `api/src/routes/employees.ts`, `api/src/routes/audit-logs.ts`, `api/src/routes/auth.ts`, `api/src/lib/auth.ts`, `api/src/server.ts` |
 | Database schema and migration | `api/prisma/schema.prisma`, `api/prisma/migrations/20261220000000_protect_personal_info/migration.sql`, `api/prisma/migrations/20261220010000_personal_info_audit/migration.sql` |
 | Loading and checks | `api/src/scripts/migrate-personal-info.ts`, `api/src/scripts/import-personal-info.ts`, `db/load.sh`, `db/check.sql`, root `package.json` |
 | Docker and configuration | `docker-compose.yml`, `api/.dockerignore`, `api/.env.example` |
-| Tests | `api/test/auth.test.ts`, `encryption.test.ts`, `masking.test.ts`, `personal-info.test.ts`, `personal-info-import.test.ts`, `personal-info.database.ts`, `personal-info-upgrade.database.ts`, `personal-info-fresh.database.ts`, `personal-info-api.integration.ts` |
+| Tests | `api/test/auth.test.ts`, `audit-logs.test.ts`, `encryption.test.ts`, `masking.test.ts`, `personal-info.test.ts`, `personal-info-import.test.ts`, `personal-info.database.ts`, `personal-info-upgrade.database.ts`, `personal-info-fresh.database.ts`, `personal-info-api.integration.ts`, `web/test/audit-logs.test.ts` |
 
 ## Observed checks
 
 | Command or check | Result | Observed outcome |
 |---|---|---|
 | `npm --prefix api test -- test/personal-info.test.ts` | PASS | 19 tests |
-| `npm --prefix api test` | PASS | 71 tests in 9 files |
-| `npm --prefix web test` | PASS | 120 tests in 11 files |
+| `npm --prefix api test` | PASS | 482 tests in 16 files |
+| `npm --prefix web test` | PASS | 143 tests in 12 files |
 | `npm --prefix api run test:privacy-database` | PASS | 6 tests in 3 files: populated upgrade, recovery, repeated conversion, fresh Prisma migration and encrypted import |
-| `npm --prefix api run test:privacy-api` | PASS | 4 tests against a separately seeded disposable database |
+| `npm --prefix api run test:privacy-api` | PASS | 5 tests against a separately seeded disposable database |
 | `npm --prefix api run db:migrate-personal-info` against `privacy_seeded_test` | PASS | Migrated 0, verified 100 already encrypted rows |
 | `npm --prefix api run lint` and `npm --prefix api run typecheck` | PASS | Both commands exited 0 |
 | `npm --prefix api run build` | PASS | TypeScript build exited 0 |
+| `npm --prefix web run build` | PASS | Next.js build exited 0 and included `/audit-logs` |
 | `npm --prefix web run lint` and `npm --prefix web run typecheck` | PASS | Both commands exited 0 |
 | Prisma `validate --schema api/prisma/schema.prisma` | PASS | Schema valid |
 | `docker compose config --quiet` | PASS | Compose configuration valid |
@@ -96,13 +97,28 @@ value in ignored `api/.env`. Existing tokens signed with the public fallback
 must be replaced by signing in again. Focused auth and encryption tests and
 the rebuilt container verified this correction.
 
+## Audit dashboard enhancement
+
+An active Admin can use `/audit-logs` to read existing disclosure history.
+The API checks the current account, selects only audit metadata and returns
+filtered, paginated rows and four database-backed counts. HR, Team Lead,
+Employee and unauthenticated access are denied. The page reuses the shared
+sidebar, table, badges, buttons and pagination. Detail dialogs show audit
+metadata only. Audit reads do not generate disclosure records. The dashboard
+does not count denied attempts or unique HTTP requests. Audit IDs remain
+decimal strings, and Manila calendar boundaries are applied to date filters
+and today's count. The API suite includes 30 audit endpoint cases and the web
+suite includes 10 dashboard cases. The seeded privacy API suite includes one
+real audit endpoint integration case. All 636 tests across the four latest
+suites passed.
+
 ## Outstanding verification
 
 | Scenario | Status | Reason |
 |---|---|---|
-| One-issue PR diff against upstream `dev` | BLOCKED | After a read-only fetch, local `dev` and the issue branch matched, but upstream `dev` was 19 commits behind. A PR now would include those prior team commits. Coordinate the base before submission. |
+| Submission diff against upstream `dev` | NOT RUN | The resolved merge remains uncommitted; review the final submission diff after the owner commits it. |
 | Upgrade of the user's existing development database | NOT RUN | Database safety instruction forbids destructive experiments on that database. Isolated populated upgrade passed. |
-| Browser screenshots | NOT RUN | M5 changed backend responses and documentation, not visible frontend components. |
+| Audit dashboard browser screenshots | NOT RUN | The dashboard was built and tested without browser automation or a visual preview. |
 
 No commit, push, pull request or deployment was performed. The upstream issue
 owner and M6 should review the Docker handoff and the documented lead

@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--bar-height)_1fr] bg-background text-foreground [--bar-height:4.25rem] lg:grid-cols-[auto_minmax(0,1fr)]">
-      <AppNav payroll={canViewPayroll(me.role)}>
+      <AppNav payroll={canViewPayroll(me.role)} auditLogs={me.role === 'admin'}>
         <Button
           variant="ghost"
           size="icon"

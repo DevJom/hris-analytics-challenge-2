@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { signToken, type Role } from '../src/lib/auth.js';
 import { validateEncryptionKey } from '../src/lib/encryption.js';
+import { manilaToday } from '../src/routes/audit-logs.js';
 
 let server: Server;
 let base: string;
@@ -123,4 +124,33 @@ it('preserves employee search and audits only the matching personal record', asy
   expect(body.data[0].id).toBe(employee.id);
   expect(body.data[0].personalInfo.employeeId).toBe(employee.id);
   expect(await prisma.personalInfoAuditLog.count({ where: { viewerId: hr.id } })).toBe(before + 1);
+});
+
+it('serves real audit history only to current administrators without recursive logging', async () => {
+  const admin = await prisma.user.findFirstOrThrow({ where: { role: 'admin', isActive: true } });
+  const hr = await prisma.user.findFirstOrThrow({ where: { role: 'hr', isActive: true } });
+  const before = await prisma.personalInfoAuditLog.count();
+  const response = await fetch(`${base}/audit-logs?limit=10&viewerRole=admin`, { headers: session(admin) });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const body = await response.json();
+  expect(body.limit).toBe(10);
+  expect(body.total).toBe(await prisma.personalInfoAuditLog.count({ where: { viewerRole: 'admin' } }));
+  const today = manilaToday(new Date());
+  const start = new Date(`${today}T00:00:00+08:00`);
+  const end = new Date(start.getTime() + 86400000);
+  expect(body.summary).toEqual({
+    totalDisclosures: body.total,
+    todayDisclosures: await prisma.personalInfoAuditLog.count({ where: {
+      viewerRole: 'admin', accessedAt: { gte: start, lt: end },
+    } }),
+    fullAccess: await prisma.personalInfoAuditLog.count({ where: { viewerRole: 'admin', accessLevel: 'FULL' } }),
+    maskedAccess: await prisma.personalInfoAuditLog.count({ where: { viewerRole: 'admin', accessLevel: 'MASKED' } }),
+  });
+  expect(body.data.every((row: { viewerRole: string }) => row.viewerRole === 'admin')).toBe(true);
+  expect(body.data[0].id).toMatch(/^\d+$/);
+  expect(JSON.stringify(body)).not.toMatch(/personalEmail|bankAccountNumber|v1:/);
+  expect(await prisma.personalInfoAuditLog.count()).toBe(before);
+  expect((await fetch(`${base}/audit-logs`, { headers: session(hr) })).status).toBe(403);
+  expect((await fetch(`${base}/audit-logs`)).status).toBe(401);
 });

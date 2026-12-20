@@ -167,7 +167,32 @@ ID, authenticated `viewerId` (user ID), subject `employeeId`, `viewerRole`,
 queries. Historical IDs intentionally have no foreign keys, so removing or
 reloading seed users cannot cascade into prior audit entries. The table
 contains no personal values, ciphertext, tokens, passwords or API responses.
-There is no public audit viewing endpoint.
+Audit history is available only through the authenticated Admin endpoint
+described below.
+
+## Audit Logs dashboard
+
+Active administrators can open **Audit Logs** from the shared sidebar at
+`/audit-logs`. Other roles do not see the navigation item and cannot load the
+page. The API independently checks the current database account on
+`GET /audit-logs`; unauthenticated requests receive 401 and non-admin or
+inactive accounts receive 403. The route is read-only and returns only audit
+ID, viewer user ID, subject employee ID, viewer role, access level, endpoint
+and timestamp. BigInt audit IDs are decimal strings. It does not query
+employee personal fields or create new disclosure entries.
+
+The endpoint accepts `page`, `limit` (10, 20, 50 or 100), exact numeric
+`search` across viewer and employee IDs, `viewerRole`, `accessLevel`,
+`endpoint`, inclusive Manila `dateFrom` and `dateTo`, and `sort` (`newest` or
+`oldest`). Invalid values receive 400. Results default to 20 rows, newest
+first, with timestamp and ID ordering. The response contains `data`, `total`,
+`page`, `limit`, `pageCount` and `summary`. Summary counts use all matching
+rows, even beyond the displayed page: `totalDisclosures`,
+`todayDisclosures` for the current Asia/Manila day, `fullAccess` and
+`maskedAccess`. One audit row means one protected employee record disclosure;
+a single employee list request can produce many rows. Denied attempts and
+unique API requests are not represented. The dashboard offers search, filters,
+pagination, refresh and read-only details. It has no mutation or export action.
 
 After successful serialization, the employee route awaits a single audit
 insert for a detail view or one batch insert for all displayed personal
@@ -183,9 +208,16 @@ Run unit and route tests from the repository root:
 
 ```sh
 npm --prefix api test -- test/personal-info.test.ts
+npm --prefix api test -- test/audit-logs.test.ts
 npm --prefix api test
 npm --prefix api run lint
 npm --prefix api run typecheck
+npm --prefix web test -- test/audit-logs.test.ts
+npm --prefix web test
+npm --prefix web run lint
+npm --prefix web run typecheck
+npm --prefix api run build
+npm --prefix web run build
 ```
 
 Database tests are separate from the ordinary Vitest suite. Set
@@ -213,6 +245,8 @@ The tests cover role responses, masking, decryption, audit persistence,
 populated upgrades, repeated conversion, interruption rollback, wrong keys,
 fresh Prisma migrations and encrypted import. See
 [M5 verification](m5-verification.md) for observed results.
+The ordinary API and web suites also include audit dashboard authorization,
+query validation, Manila boundaries, navigation, rendering and empty states.
 
 ## Docker coordination and limits
 

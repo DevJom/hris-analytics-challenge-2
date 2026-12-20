@@ -159,6 +159,13 @@ ID, role, access level, endpoint and timestamp, without personal values. If an
 audit write fails, the protected response is withheld. The HR/Admin directory
 export contains work fields only and creates no personal view audit entry.
 
+Active administrators can open **Audit Logs** in the sidebar to review these
+disclosures. The page supports exact viewer or employee ID search, role,
+access, activity and Manila date filters, plus pagination and read-only
+details. A list request can create several disclosure rows. Audit history
+does not count denied attempts or unique requests. See the
+[audit dashboard details](docs/data-privacy.md#audit-logs-dashboard).
+
 Run the backend checks from the root:
 
 ```sh
@@ -258,6 +265,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /employees?search=` | Lists employees. `search` matches name, employee number or email |
 | `GET /employees/export` | Returns the work directory fields for CSV export to active HR and Admin accounts |
 | `GET /employees/:id` | One employee |
+| `GET /audit-logs` | Active Admin only. Filtered, paginated disclosure records and four summary counts |
 | `GET /employees/:id/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` | Messages sent and idle minutes per day |
 | `GET /payroll/preview?employeeId=&periodId=` | Pay for one employee and one pay period |
 | `GET /payroll/summary?periodId=` | Pay for every employee in one pay period. Active HR and Admin only |
