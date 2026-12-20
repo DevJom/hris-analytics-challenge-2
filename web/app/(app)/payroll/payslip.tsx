@@ -49,7 +49,7 @@ function ReviewNotice({ row, period }: { row: Payslip; period: PayPeriod }) {
           </ul>
         )}
         <p className="mt-1 text-[13px] leading-5 sm:text-sm">
-          Verify the actual clock-out time. Payroll uses the scheduled shift end and counts no undertime for each affected day.
+          Check attendance for missing clock-outs, multiple logs on one shift date, or work logged during approved leave.
         </p>
       </div>
     </section>

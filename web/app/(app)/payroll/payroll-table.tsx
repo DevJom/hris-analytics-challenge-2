@@ -52,7 +52,7 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
     <>
       <Table className="text-xs tabular-nums @xs:text-sm">
         <caption className="sr-only">Payroll for {period.label}</caption>
-        <TableHeader className="sticky top-0 z-10 bg-linear-to-r from-brand-teal to-brand-deep text-brand-foreground [&_th]:font-semibold [&_th]:text-inherit">
+        <TableHeader className="bg-linear-to-r from-brand-teal to-brand-deep text-brand-foreground [&_th]:font-semibold [&_th]:text-inherit">
           <TableRow className="hover:bg-transparent">
             {header('name', 'Employee', 'pl-2 @lg:pl-4')}
             {columns.map(({ key, label, visibility }) => header(key, label, cn('text-right', visibility)))}
@@ -87,7 +87,7 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
             </TableRow>
           ))}
         </TableBody>
-        <tfoot className="sticky bottom-0 bg-accent font-semibold text-brand-deep">
+        <tfoot className="bg-accent font-semibold text-brand-deep">
           <tr>
             <th scope="row" className="py-3 pl-2 text-left @lg:pl-4">Period total</th>
             {columns.map((column) => amountCell(column, totals[column.key]))}

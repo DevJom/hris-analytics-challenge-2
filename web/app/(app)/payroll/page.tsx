@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getViewer } from '@/lib/page-data';
 import { canViewPayroll } from '@/lib/payroll';
-import { periods, periodRows } from '@/lib/payroll-fixtures';
+import { loadPayroll, periods } from '@/lib/payroll-data';
 import { LoadFailure } from '../load-failure';
 import { Payroll } from './payroll';
 
@@ -23,5 +23,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       </div>
     );
   }
-  return <Payroll key={period.id} periods={periods} period={period} rows={periodRows(period)} />;
+  const data = await loadPayroll(period);
+  if (!data) return <LoadFailure />;
+  return <Payroll key={period.id} periods={periods} period={data.period} rows={data.rows} />;
 }
