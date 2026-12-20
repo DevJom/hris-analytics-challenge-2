@@ -11,6 +11,7 @@ const row = {
   workedDays: 2, expectedDays: 4, lateDays: 1, replies: 3, replySeconds: 90,
   clockSeconds: 64800, idleSeconds: 7200, restrictedMessages: 4,
   restrictedSeconds: 150, overtimeSeconds: 5400,
+  scheduledDaysAttended: 2, missingClockOutCount: 0,
 };
 const target = (code: string, threshold: number, higherIsBetter = false) => ({
   target: threshold, kpiMetric: { code, higherIsBetter, unit: 'days' },
@@ -25,7 +26,7 @@ describe('monthly goals', () => {
   });
 
   it('pools days and replies while averaging counts across members including zeros', () => {
-    const second = { workedDays: 1, expectedDays: 1, lateDays: 0, replies: 1, replySeconds: 90,
+    const second = { ...row, workedDays: 1, expectedDays: 1, scheduledDaysAttended: 1, lateDays: 0, replies: 1, replySeconds: 90,
       clockSeconds: 14400, idleSeconds: 0, restrictedMessages: 0, restrictedSeconds: 0, overtimeSeconds: 0 };
     expect(calculateMetrics([row, second]).values).toEqual({
       attendance_rate: 60, late_days: 0.5, avg_reply_time: 45, active_hours: 20 / 3,
@@ -42,12 +43,52 @@ describe('monthly goals', () => {
     expect(calculateMetrics([{ ...row, expectedDays: 0 }]).values.attendance_rate).toBeNull();
   });
 
+  it.each([
+    [18, 19, 94.736842, 'behind'],
+    [19, 20, 95, 'on_track'],
+  ] as const)('assesses one missed day with %i of %i expected days worked', (workedDays, expectedDays, rate, status) => {
+    const [goal] = assessGoals([target('attendance_rate', 95, true)],
+      [{ ...row, workedDays, expectedDays, scheduledDaysAttended: workedDays }]);
+    expect(goal.actual).toBeCloseTo(rate, 5);
+    expect(goal.status).toBe(status);
+    expect(goal.attendance).toMatchObject({ missedScheduledDays: 1, additionalWorkedDays: 0 });
+  });
+
   it('keeps worked holidays, accepts equality and compares before display rounding', () => {
     const goals = assessGoals([target('attendance_rate', 105, true), target('late_days', 1),
-      target('avg_reply_time', 30)], [{ ...row, workedDays: 21, expectedDays: 20, replySeconds: 90.03 }]);
+      target('avg_reply_time', 30)], [{ ...row, workedDays: 21, expectedDays: 20, scheduledDaysAttended: 18, replySeconds: 90.03 }]);
+    expect(goals[0].attendance).toMatchObject({ scheduledDaysAttended: 18, missedScheduledDays: 2, additionalWorkedDays: 3 });
     expect(goals[0]).toMatchObject({ actual: 105, status: 'on_track', attendance: { workedDays: 21, expectedDays: 20 } });
     expect(goals[1].status).toBe('on_track');
     expect(goals[2].status).toBe('behind');
+  });
+
+  it.each([
+    [0, 20, 0],
+    [0, 0, null],
+    [1, 0, null],
+  ] as const)('distinguishes %i worked days and %i expected days', (workedDays, expectedDays, rate) => {
+    const { attendance, values } = calculateMetrics([{ ...row, workedDays, expectedDays, scheduledDaysAttended: 0 }]);
+    expect(attendance).toMatchObject({ missedScheduledDays: expectedDays, additionalWorkedDays: workedDays });
+    expect(values.attendance_rate).toBe(rate);
+  });
+
+  it('compares unrounded values on both sides of the target', () => {
+    const result = assessGoals([target('active_hours', 7, true), target('restricted_app_minutes', 7)],
+      [{ ...row, workedDays: 1, scheduledDaysAttended: 1, clockSeconds: 6.999 * 3600, idleSeconds: 0, restrictedSeconds: 420.06 }]);
+    expect(result.map(g => g.status)).toEqual(['behind', 'behind']);
+  });
+
+  it('preserves missed days when another member worked extra shifts and sums estimated shifts', () => {
+    const team = assessGoals([target('attendance_rate', 95, true), target('active_hours', 6, true)], [
+      { ...row, missingClockOutCount: 1 },
+      { ...row, workedDays: 4, expectedDays: 2, scheduledDaysAttended: 2, missingClockOutCount: 2 },
+    ]);
+    expect(team[0]).toMatchObject({ actual: 100, status: 'on_track',
+      attendance: { workedDays: 6, expectedDays: 6, scheduledDaysAttended: 4, missedScheduledDays: 2, additionalWorkedDays: 2 },
+    });
+    expect(team[0]).not.toHaveProperty('missingClockOutCount');
+    expect(team[1].missingClockOutCount).toBe(3);
   });
 });
 
@@ -105,10 +146,21 @@ describe('GET /goals', () => {
   it.each(['hr', 'admin', 'team_lead'])('limits member disclosure for %s', async role => {
     db.user.findUnique.mockResolvedValue({ employeeId: 1, role, isActive: true });
     db.team.findMany.mockResolvedValue([{ id: 2, name: 'Test', department: { name: 'Support' } }]);
+    db.goal.findMany.mockResolvedValue([{ employeeId: 1 }, { teamId: 2 }].flatMap(subject => [
+      { ...target('attendance_rate', 95, true), ...subject },
+      { ...target('active_hours', 6, true), ...subject },
+    ]));
     const data = await (await fetch(url + '?month=2026-06&team=2', { headers })).json();
     expect(data.teams[0].memberCount).toBe(1);
-    if (role === 'admin') expect(data.teams[0]).not.toHaveProperty('members');
-    else expect(data.teams[0].members[0].employeeNo).toBe('TEST-1');
+    expect(data.personal.goals[0].attendance).toMatchObject({ workedDays: 2, missedScheduledDays: 2 });
+    expect(data.personal.goals[1].missingClockOutCount).toBe(0);
+    expect(data.teams[0].goals).toEqual(data.personal.goals);
+    if (role === 'admin') {
+      expect(data.teams[0]).not.toHaveProperty('members');
+    } else {
+      expect(data.teams[0].members[0].employeeNo).toBe('TEST-1');
+      expect(data.teams[0].members[0].goals).toEqual(data.personal.goals);
+    }
     const scope = db.goal.groupBy.mock.calls[0][0].where.OR;
     if (role === 'admin') expect(scope).not.toContainEqual({ employee: { teamId: { in: [2] } } });
     else expect(scope).toContainEqual({ employee: { teamId: { in: [2] } } });

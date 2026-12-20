@@ -1,6 +1,8 @@
 export interface Observations {
   workedDays: number;
   expectedDays: number;
+  scheduledDaysAttended: number;
+  missingClockOutCount: number;
   lateDays: number;
   replySeconds: number;
   replies: number;
@@ -16,8 +18,14 @@ export function calculateMetrics(rows: Observations[]) {
   const divide = (total: number, count: number) => count ? total / count : null;
   const workedDays = sum('workedDays');
   const expectedDays = sum('expectedDays');
+  const scheduledDaysAttended = sum('scheduledDaysAttended');
   return {
-    attendance: { workedDays, expectedDays },
+    attendance: {
+      workedDays, expectedDays, scheduledDaysAttended,
+      missedScheduledDays: expectedDays - scheduledDaysAttended,
+      additionalWorkedDays: workedDays - scheduledDaysAttended,
+    },
+    missingClockOutCount: sum('missingClockOutCount'),
     values: {
       attendance_rate: divide(100 * workedDays, expectedDays),
       late_days: divide(sum('lateDays'), rows.length),
@@ -36,7 +44,7 @@ interface Target {
 }
 
 export function assessGoals(targets: Target[], rows: Observations[]) {
-  const { values, attendance } = calculateMetrics(rows);
+  const { values, attendance, missingClockOutCount } = calculateMetrics(rows);
   return targets.map(({ target, kpiMetric: { code, unit, higherIsBetter } }) => {
     if (!Object.hasOwn(values, code)) throw new Error('Unknown goal metric');
     const actual = values[code as keyof typeof values];
@@ -46,6 +54,7 @@ export function assessGoals(targets: Target[], rows: Observations[]) {
       metric: code, unit, higherIsBetter, target: threshold, actual,
       status: actual === null ? 'no_data' : meets ? 'on_track' : 'behind',
       ...(code === 'attendance_rate' && { attendance }),
+      ...(code === 'active_hours' && { missingClockOutCount }),
     };
   });
 }
