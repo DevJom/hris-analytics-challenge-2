@@ -113,6 +113,7 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
     <header className={styles['page-heading']}><div><p className={styles.eyebrow}>Performance &amp; development</p><h1>Goals</h1><p>Monthly targets. A clear view of where you stand.</p></div><span className={styles['page-month']}><CalendarDays aria-hidden="true" />{goalMonthLabel(month)}</span></header>
     {view === 'team' && selectedTeam && teams.length > 1 && <div className={styles.breadcrumbs}><button type="button" className={styles['back-link']} onClick={() => updateTeam(null)}><ArrowLeft aria-hidden="true" />All teams</button><span>/</span><span>{selectedTeam.name}</span></div>}
     <GoalSummarySection title={title} description={description} identity={view === 'self' ? 'My goals' : selectedTeam?.name || 'Team goals'} initials={view === 'self' ? viewer.initials : undefined} goals={goals} teams={allTeams && response ? teams : undefined} controls={controls}
+      team={view === 'team'}
       notice={emptyMonth ? <div className={styles['month-notice']} role="status">
         No goals for {goalMonthLabel(month)}.
         {months.length > 0 && <button type="button" onClick={() => updateMonth(months[0])}>View {goalMonthLabel(months[0])} goals</button>}
@@ -121,7 +122,8 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
       {pending ? <GoalSkeleton /> : emptyMonth ? null : state !== 'ready' ? <GoalBreakdownSection goals={[]} title={view === 'self' ? 'My monthly goals' : 'Team goals'} subtitle={view === 'self' ? 'Your actual results, alongside the targets for this month.' : 'Monthly goals for your permitted teams.'} state={state} onRetry={() => startTransition(() => router.refresh())} />
         : view === 'self' ? <GoalBreakdownSection goals={ownGoals} title="My monthly goals" subtitle="Your actual results, alongside the targets for this month." />
           : selectedTeam ? <>
-            <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`} team />
+            <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`}
+              team members={selectedTeam.members} />
             {canViewMembers(viewer.role) && selectedTeam.members && <GoalMemberList key={selectedTeam.id} members={selectedTeam.members} teamName={selectedTeam.name} />}
           </> : teams.length ? <section aria-labelledby="goal-teams-heading"><div className={cn(styles['section-heading'], styles['outside-heading'])}><div><h2 id="goal-teams-heading">Choose a team</h2><p>Open a team to review its goals{canViewMembers(viewer.role) ? ' and member results' : ''}.</p></div><span className={styles['section-count']} role="status">{teamFilters.query.trim() || teamFilters.status !== 'all' ? `${visibleTeams.length} of ${teams.length}` : teams.length} teams</span></div>
             <div className={styles['team-search']}><GoalListFilterBar id="goal-team-search" label="Search teams by name" value={teamFilters} onChange={setTeamFilters} controls="goal-team-results" /></div>

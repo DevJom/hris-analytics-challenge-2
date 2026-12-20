@@ -1,7 +1,7 @@
 import { AlertCircle, Check, Inbox, Info, Target } from 'lucide-react';
 import {
-  goalContext, goalMetrics, goalStatus, goalStatusLabel, goalTarget, goalValue, summarizeGoals,
-  type GoalResult,
+  goalContext, goalMetrics, goalNumber, goalStatus, goalStatusLabel, goalTarget, goalValue, overtimeLimit,
+  scheduledAttendance, summarizeGoals, type GoalMember, type GoalResult,
 } from '@/lib/goals';
 import { cn } from '@/lib/utils';
 import styles from './goals.module.css';
@@ -42,13 +42,40 @@ export function GoalSkeleton() {
   </section>;
 }
 
+function AttendanceDetails({ attendance }: { attendance: NonNullable<GoalResult['attendance']> }) {
+  const { expectedDays, scheduledDaysAttended, missedScheduledDays, additionalWorkedDays } = attendance;
+  if (scheduledDaysAttended === undefined || missedScheduledDays === undefined || additionalWorkedDays === undefined) return null;
+  const rate = scheduledAttendance(attendance);
+  return <tr className={styles['attendance-row']}><td colSpan={4}>
+    <dl className={styles['attendance-details']}>
+      <div>
+        <dt>Scheduled attendance</dt>
+        <dd>{rate ?? 'No data'}{rate && <span> {goalNumber(scheduledDaysAttended)} of {goalNumber(expectedDays)} {expectedDays === 1 ? 'day' : 'days'}</span>}</dd>
+      </div>
+      <div><dt>Missed days</dt><dd>{goalNumber(missedScheduledDays)}</dd></div>
+      <div><dt>Extra days worked</dt><dd>{goalNumber(additionalWorkedDays)}</dd></div>
+    </dl>
+  </td></tr>;
+}
+
+function MembersBehind({ goal, members }: { goal: GoalResult; members: GoalMember[] }) {
+  const results = members.flatMap(member => member.goals.filter(item => item.metric === goal.metric));
+  const { behind, on_track } = summarizeGoals(results);
+  if (!behind) return null;
+  const measured = behind + on_track;
+  return <span className={styles['members-behind']}>
+    {behind} of {measured} {measured === 1 ? 'member' : 'members'} behind
+  </span>;
+}
+
 export function GoalBreakdownSection({
-  goals, title, subtitle, team = false, compact = false, state = 'ready', onRetry,
+  goals, title, subtitle, team = false, members, compact = false, state = 'ready', onRetry,
 }: {
   goals: GoalResult[];
   title: string;
   subtitle?: string;
   team?: boolean;
+  members?: GoalMember[];
   compact?: boolean;
   state?: 'ready' | 'not-connected' | 'error' | 'empty';
   onRetry?: () => void;
@@ -67,12 +94,19 @@ export function GoalBreakdownSection({
       <div className={styles['table-wrap']}><table className={styles['goals-table']}>
         <caption className="sr-only">{title}: actual results, targets and statuses.</caption>
         <thead><tr><th scope="col">Metric</th><th scope="col">Actual</th><th scope="col">Target</th><th scope="col">Status</th></tr></thead>
-        <tbody>{goals.map(goal => <tr key={goal.metric}>
-          <th scope="row"><span className={styles['metric-name']}>{goalMetrics.find(metric => metric.code === goal.metric)!.name}</span><span className={styles['metric-context']}>{goalContext(goal, team)}</span></th>
-          <td data-label="Actual" className={styles['actual-value']}>{goalValue(goal, team)}</td>
-          <td data-label="Target" className={styles['target-value']}>{goalTarget(goal, team)}</td>
-          <td className={styles['status-cell']}><GoalStatusBadge goal={goal} /></td>
-        </tr>)}</tbody>
+        {goals.map(goal => <tbody key={goal.metric}>
+          <tr>
+            <th scope="row"><span className={styles['metric-name']}>{goalMetrics.find(metric => metric.code === goal.metric)!.name}</span><span className={styles['metric-context']}>{goalContext(goal, team)}</span></th>
+            <td data-label="Actual" className={styles['actual-value']}>{goalValue(goal)}</td>
+            <td data-label="Target" className={styles['target-value']}>{goalTarget(goal)}</td>
+            <td className={styles['status-cell']}>
+              <GoalStatusBadge goal={goal} />
+              {goal.metric === 'approved_overtime_hours' && <span className={styles['metric-context']}>{overtimeLimit(goal, team)}</span>}
+              {team && members && <MembersBehind goal={goal} members={members} />}
+            </td>
+          </tr>
+          {goal.metric === 'attendance_rate' && goal.attendance && <AttendanceDetails attendance={goal.attendance} />}
+        </tbody>)}
       </table></div>
       {!compact && <div className={styles['table-footer']}><Info aria-hidden="true" /><span>Meeting the exact target counts as on track.</span><span>Asia/Manila</span></div>}
     </>}
