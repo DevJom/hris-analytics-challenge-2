@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -9,6 +9,10 @@ import {
 } from '../lib/goals';
 import { GoalBreakdownSection, GoalSkeleton } from '../app/(app)/goals/goal-breakdown-section';
 import { GoalMemberList } from '../app/(app)/goals/goal-member-list';
+import { GoalSummarySection } from '../app/(app)/goals/goal-summary-section';
+import { GoalWorkspace } from '../app/(app)/goals/goal-workspace';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 
 const viewer: GoalViewer = { employeeNo: 'SYN-001', name: 'Sample Agent', initials: 'SA', role: 'employee' };
 const attendance: GoalResult = { metric: 'attendance_rate', actual: 95, target: 95, status: 'on_track', attendance: { workedDays: 19, expectedDays: 20 } };
@@ -159,6 +163,34 @@ describe('Goals frontend', () => {
     expect(personalGoalResults(data, { ...viewer, employeeNo: 'SYN-OTHER' })).toEqual([]);
   });
 
+  function workspace(role: GoalViewer['role'], teamId: number | null, view: 'self' | 'team' = 'team') {
+    const teams = [
+      { ...data.teams[0], members: [members[1], members[0]] },
+      { ...data.teams[1], members: [{ ...members[2], position: 'Team lead' }] },
+    ];
+    return renderToStaticMarkup(createElement(GoalWorkspace, {
+      viewer: { ...viewer, role }, initialFilters: { month: data.month, view, teamId },
+      result: { state: 'ready', data: { ...data, teams } },
+    }));
+  }
+
+  it.each(['hr', 'team_lead'] as const)('identifies the assigned lead on cards and in the %s overview', role => {
+    const cards = workspace(role, null);
+    expect(cards).toContain('Zara Cruz');
+    expect(cards).not.toContain('Bea Reyes');
+    expect(cards).not.toContain('Ana Peña');
+    const overview = workspace(role, 10).split('data-goal-results')[0];
+    expect(overview).toContain('Team lead');
+    expect(overview).toContain('Zara Cruz');
+    expect(workspace(role, 20).split('data-goal-results')[0]).not.toContain('Ana Peña');
+    expect(workspace(role, 10, 'self')).not.toContain('Zara Cruz');
+  });
+
+  it.each(['admin', 'employee'] as const)('keeps team lead names out of the %s view', role => {
+    expect(workspace(role, null)).not.toContain('Zara Cruz');
+    expect(workspace(role, 10)).not.toContain('Zara Cruz');
+  });
+
   it('limits team selection to the list supplied by the server, including multi-team leads', () => {
     const permitted = visibleGoalTeams(data, 'team_lead');
     expect(selectedGoalTeam(permitted, 999)).toBeUndefined();
@@ -191,7 +223,7 @@ describe('Goals frontend', () => {
   it('displays percentage attendance with the provided numerator and denominator', () => {
     expect(goalValue(attendance)).toBe('95%');
     expect(goalTarget(attendance)).toBe('≥ 95%');
-    expect(goalContext(attendance)).toBe('19 of 20 expected workdays attended');
+    expect(goalContext(attendance)).toBe('19 days worked / 20 expected');
     expect(goalTarget({ ...late, target: Number.NaN })).toBe('—');
   });
 
@@ -211,7 +243,8 @@ describe('Goals frontend', () => {
     const html = renderToStaticMarkup(createElement(GoalBreakdownSection, { goals: [attendance, late, missing], title: 'My monthly goals' }));
     expect(html).toContain('Attendance rate');
     expect(html).toContain('95%');
-    expect(html).toContain('19 of 20 expected workdays attended');
+    expect(html).toContain('19 days worked / 20 expected');
+    expect(html).not.toContain('Scheduled attendance');
     expect(html).toContain('3 days');
     expect(html).toContain('On track');
     expect(html).toContain('Behind');
@@ -232,5 +265,151 @@ describe('Goals frontend', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Loading goals');
     expect(html).not.toContain('On track');
+  });
+});
+
+describe('Goal explanations', () => {
+  const active: GoalResult = { metric: 'active_hours', actual: 7, target: 7, status: 'on_track' };
+  const overtime: GoalResult = { metric: 'approved_overtime_hours', actual: 8, target: 10, status: 'on_track' };
+  function breakdown(goal: GoalResult, team = false) {
+    return renderToStaticMarkup(createElement(GoalBreakdownSection, { title: 'Goals', goals: [goal], team }));
+  }
+
+  it('shows a missed day even when holiday work brings the rate to 100%', () => {
+    const html = breakdown({ ...attendance, actual: 100, attendance: { workedDays: 17, expectedDays: 17,
+      scheduledDaysAttended: 16, missedScheduledDays: 1, additionalWorkedDays: 1 } });
+    expect(html).toContain('17 days worked / 17 expected');
+    expect(html).toContain('Scheduled attendance');
+    expect(html).toContain('94.12%');
+    expect(html).toContain('16 of 17 days');
+    expect(html).toContain('Missed days</dt><dd>1</dd>');
+    expect(html).toContain('Extra days worked</dt><dd>1</dd>');
+    expect(html).toContain('100%');
+    expect(html).toContain('On track');
+  });
+
+  it('explains extra days with no expected days without inventing a rate', () => {
+    const html = breakdown({ ...attendance, actual: null, status: 'no_data', attendance: { workedDays: 1,
+      expectedDays: 0, scheduledDaysAttended: 0, missedScheduledDays: 0, additionalWorkedDays: 1 } });
+    expect(html).toContain('1 day worked / 0 expected');
+    expect(html).toContain('Extra days worked</dt><dd>1</dd>');
+    expect(html).toContain('Scheduled attendance</dt><dd>No data</dd>');
+    expect(html).not.toMatch(/NaN|Infinity|0%/);
+    expect(html).toContain('No data');
+  });
+
+  it('shows zero scheduled attendance when the only worked day was extra', () => {
+    const html = breakdown({ ...attendance, actual: 100, attendance: { workedDays: 1, expectedDays: 1,
+      scheduledDaysAttended: 0, missedScheduledDays: 1, additionalWorkedDays: 1 } });
+    expect(html).toContain('Scheduled attendance</dt><dd>0%');
+    expect(html).toContain('0 of 1 day');
+    expect(html).toContain('100%');
+    expect(html).not.toContain('No data');
+  });
+
+  it('separates scheduled attendance from the all-days result without adding another goal', () => {
+    const goal = { ...attendance, actual: 105, attendance: { workedDays: 21, expectedDays: 20,
+      scheduledDaysAttended: 19, missedScheduledDays: 1, additionalWorkedDays: 2 } };
+    const html = breakdown(goal, true);
+    expect(html).toContain('105%');
+    expect(html).toContain('Scheduled attendance</dt><dd>95%');
+    expect(html).toContain('19 of 20 days');
+    expect(html).toContain('Missed days</dt><dd>1</dd>');
+    expect(html).toContain('Extra days worked</dt><dd>2</dd>');
+    expect(html.match(/data-label="Actual"/g)).toHaveLength(1);
+    expect(html.match(/On track/g)).toHaveLength(1);
+    const overview = renderToStaticMarkup(createElement(GoalSummarySection, {
+      goals: [goal], title: 'Goals', description: '', identity: 'My goals', controls: null,
+    }));
+    expect(overview).toContain('105%');
+    expect(overview).toContain('95% scheduled');
+  });
+
+  it('keeps team units short and labels only the per-member averages', () => {
+    const html = renderToStaticMarkup(createElement(GoalSummarySection, {
+      goals: [{ metric: 'restricted_messages', actual: 30.22, target: 45, status: 'on_track' }, late, active],
+      title: 'Team overview', description: '', identity: 'Test', team: true, controls: null,
+    }));
+    expect(html.replace(/<[^>]+>/g, '')).toContain('30.22 messages');
+    expect(html).not.toContain('/ member');
+    expect(html.match(/Average per member/g)).toHaveLength(2);
+  });
+
+  it('shows individual misses under an on-track team average only for authorized member results', () => {
+    const goals: GoalResult[] = [{ ...late, actual: 2, status: 'on_track' }];
+    const members: GoalMember[] = [10, 0, 0, 0, 0].map((actual, i) => ({
+      employeeNo: `SYN-${i}`, name: `Test ${i}`,
+      goals: [{ ...late, actual, status: actual > 2 ? 'behind' : 'on_track' }],
+    }));
+    members.push({ employeeNo: 'SYN-5', name: 'Missing', goals: [{ ...late, actual: null, status: 'no_data' }] },
+      { employeeNo: 'SYN-6', name: 'Other goal', goals: [{ ...attendance, actual: 90, status: 'behind' }] });
+    const response = { ...data, teams: [{ id: 1, name: 'Test', goals, members }] };
+    function render(role: GoalViewer['role']) {
+      const team = visibleGoalTeams(response, role)[0];
+      return renderToStaticMarkup(createElement(GoalBreakdownSection, {
+        title: 'Team goals', team: true, goals, members: team.members,
+      }));
+    }
+    expect(render('hr')).toContain('On track');
+    expect(render('hr')).toContain('1 of 5 members behind');
+    expect(render('team_lead')).toContain('1 of 5 members behind');
+    expect(render('admin')).not.toContain('members behind');
+  });
+
+  it('labels only active hours with estimated clock-outs and preserves the count', () => {
+    expect(breakdown(active)).not.toContain('clock-out');
+    expect(breakdown({ ...active, missingClockOutCount: 0 })).not.toContain('clock-out');
+    expect(breakdown({ ...active, missingClockOutCount: 1 })).toContain('1 missing clock-out.');
+    expect(breakdown({ ...active, missingClockOutCount: 2 }, true)).toContain('2 missing clock-outs.');
+    expect(breakdown({ ...late, missingClockOutCount: 2 })).not.toContain('clock-out');
+  });
+
+  it.each([
+    [8, 'on_track', 'Within overtime limit'],
+    [10, 'on_track', 'At overtime limit'],
+    [11, 'behind', '1 hour over the limit'],
+    [15, 'behind', '5 hours over the limit'],
+  ] as const)('explains %i hours against the 10-hour overtime limit', (actual, status, explanation) => {
+    const html = breakdown({ ...overtime, actual, status });
+    expect(html).toContain(explanation);
+    expect(html).toContain(status === 'behind' ? 'Behind' : 'On track');
+  });
+
+  it('retains per-member overtime units and omits the comparison for missing data', () => {
+    const html = breakdown({ ...overtime, actual: 10.25, status: 'behind' }, true);
+    expect(html).toContain('Average per team member');
+    expect(html).toContain('10.25 hrs</td>');
+    expect(html).toContain('≤ 10 hrs</td>');
+    expect(html).not.toContain('/ member');
+    expect(html).toContain('0.25 hours per member over the limit');
+    expect(breakdown({ ...overtime, actual: null, status: 'no_data' })).not.toContain('overtime limit');
+  });
+
+  it.each([
+    [active, 6.98, '6.98 hrs / day', 'behind'],
+    [active, 6.999, '6.999 hrs / day', 'behind'],
+    [active, 7, '7 hrs / day', 'on_track'],
+    [overtime, 7.001, '7.001 hrs', 'behind'],
+    [overtime, 6.999, '6.999 hrs', 'on_track'],
+  ] as const)('preserves precision across views for $0.metric at $1', (metric, actual, value, status) => {
+    const goal = { ...metric, target: 7, actual, status };
+    const member = { employeeNo: 'SYN-2', name: 'Test member', goals: [goal] };
+    const views = [
+      breakdown(goal), breakdown(goal, true),
+      renderToStaticMarkup(createElement(GoalMemberList, { members: [member], teamName: 'Test' })),
+    ];
+    for (const html of views) {
+      expect(html).toContain(value);
+      expect(html).toContain(status === 'behind' ? 'Behind' : 'On track');
+    }
+    const summary = renderToStaticMarkup(createElement(GoalSummarySection, {
+      goals: [goal], title: 'Goals', description: '', identity: 'My goals', controls: null,
+    }));
+    expect(summary.replace(/<[^>]+>/g, '')).toContain(value);
+  });
+
+  it('uses an inequality when six decimals would still hide the difference', () => {
+    expect(goalValue({ ...active, actual: 6.99999999, status: 'behind' })).toBe('< 7 hrs / day');
+    expect(goalValue({ ...overtime, actual: 10.0000001, status: 'behind' })).toBe('> 10 hrs');
   });
 });

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, CalendarDays, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, UserRoundCheck, Users } from 'lucide-react';
 import {
   canViewMembers, canViewTeams, defaultGoalListFilters, filterGoalTeams, goalMetrics, goalMonthLabel, goalStatus, goalStatusLabel,
   goalsHref, personalGoalResults, selectedGoalTeam, summarizeGoals, validGoalMonth, visibleGoalTeams,
@@ -16,11 +16,21 @@ import { GoalListFilterBar } from './goal-list-filters';
 import { GoalSummarySection } from './goal-summary-section';
 import styles from './goals.module.css';
 
+function TeamLead({ name, id }: { name: string; id?: string }) {
+  return <span className={styles['team-lead']} id={id}>
+    <UserRoundCheck aria-hidden="true" /> Team lead <strong>{name}</strong>
+  </span>;
+}
+
 function GoalTeamCard({ team, index, onOpen }: { team: GoalTeam; index: number; onOpen: () => void }) {
   const counts = summarizeGoals(team.goals);
+  const lead = team.members?.find(member => member.isTeamLead);
+  const leadId = `goal-team-lead-${team.id}`;
   const initials = team.name.split(' ').filter(Boolean).slice(0, 2).map(part => part[0]).join('');
-  return <button type="button" className={styles['team-card']} onClick={onOpen} aria-label={`View ${team.name}: ${counts.on_track} of ${counts.total} goals on track`}>
+  return <button type="button" className={styles['team-card']} onClick={onOpen} aria-describedby={lead ? leadId : undefined}
+    aria-label={`View ${team.name}: ${counts.on_track} of ${counts.total} goals on track`}>
     <span className={styles['team-card-heading']}><span className={cn(styles.avatar, styles['team-card-avatar'], styles[`tone-${index % 4}`])} aria-hidden="true">{initials}</span><span><strong>{team.name}</strong>{team.department && <span className={styles['team-department']}>{team.department}</span>}</span></span>
+    {lead && <TeamLead id={leadId} name={lead.name} />}
     <span className={styles['team-card-body']}>
       {team.memberCount !== undefined && <span className={styles['team-card-members']}><Users aria-hidden="true" />{team.memberCount} team members</span>}
       <span className={styles['team-card-total']}><strong>{counts.on_track}</strong> / {counts.total} goals on track</span>
@@ -45,6 +55,7 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
   const teams = response ? visibleGoalTeams(response, viewer.role) : [];
   const visibleTeams = filterGoalTeams(teams, teamFilters.query, teamFilters.status, teamFilters.sort);
   const selectedTeam = selectedGoalTeam(teams, teamId);
+  const lead = view === 'team' && selectedTeam?.members?.find(member => member.isTeamLead);
   const ownGoals = response ? personalGoalResults(response, viewer) : [];
   const goals = view === 'self' ? ownGoals : selectedTeam?.goals ?? [];
   const state = result.state === 'ready' && !response ? 'error' : result.state;
@@ -120,6 +131,8 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
     </header>
     {view === 'team' && selectedTeam && teams.length > 1 && <div className={styles.breadcrumbs}><button type="button" className={styles['back-link']} onClick={() => updateTeam(null)}><ArrowLeft aria-hidden="true" />All teams</button><span>/</span><span>{selectedTeam.name}</span></div>}
     <GoalSummarySection title={title} description={description} identity={view === 'self' ? 'My goals' : selectedTeam?.name || 'Team goals'} initials={view === 'self' ? viewer.initials : undefined} goals={goals} teams={allTeams && response ? teams : undefined} controls={controls}
+      team={view === 'team'}
+      lead={lead && <TeamLead name={lead.name} />}
       notice={emptyMonth ? <div className={styles['month-notice']} role="status">
         No goals for {goalMonthLabel(month)}.
         {months.length > 0 && <button type="button" onClick={() => updateMonth(months[0])}>View {goalMonthLabel(months[0])} goals</button>}
@@ -128,7 +141,8 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
       {pending ? <GoalSkeleton /> : emptyMonth ? null : state !== 'ready' ? <GoalBreakdownSection goals={[]} title={view === 'self' ? 'My monthly goals' : 'Team goals'} subtitle={view === 'self' ? 'Your actual results, alongside the targets for this month.' : 'Monthly goals for your permitted teams.'} state={state} onRetry={() => startTransition(() => router.refresh())} />
         : view === 'self' ? <GoalBreakdownSection goals={ownGoals} title="My monthly goals" subtitle="Your actual results, alongside the targets for this month." />
           : selectedTeam ? <>
-            <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`} team />
+            <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`}
+              team members={selectedTeam.members} />
             {canViewMembers(viewer.role) && selectedTeam.members && <GoalMemberList key={selectedTeam.id} members={selectedTeam.members} teamName={selectedTeam.name} />}
           </> : teams.length ? <section aria-labelledby="goal-teams-heading"><div className={cn(styles['section-heading'], styles['outside-heading'])}><div><h2 id="goal-teams-heading">Choose a team</h2><p>Open a team to review its goals{canViewMembers(viewer.role) ? ' and member results' : ''}.</p></div><span className={styles['section-count']} role="status">{teamFilters.query.trim() || teamFilters.status !== 'all' ? `${visibleTeams.length} of ${teams.length}` : teams.length} teams</span></div>
             <div className={styles['team-search']}><GoalListFilterBar id="goal-team-search" label="Search teams by name" value={teamFilters} onChange={setTeamFilters} controls="goal-team-results" /></div>

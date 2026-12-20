@@ -27,7 +27,14 @@ export interface GoalResult {
   target: number;
   actual: number | null;
   status: GoalStatus;
-  attendance?: { workedDays: number; expectedDays: number };
+  attendance?: {
+    workedDays: number;
+    expectedDays: number;
+    scheduledDaysAttended?: number;
+    missedScheduledDays?: number;
+    additionalWorkedDays?: number;
+  };
+  missingClockOutCount?: number;
 }
 
 export interface GoalMember {
@@ -180,8 +187,23 @@ export function summarizeGoals(goals: GoalResult[]) {
   }, { on_track: 0, behind: 0, no_data: 0, total: 0 });
 }
 
+const numberFormat = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 });
+const preciseFormat = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 6 });
+
 export function goalNumber(value: number): string {
-  return new Intl.NumberFormat('en-PH', { maximumFractionDigits: 1 }).format(value);
+  return numberFormat.format(value);
+}
+
+// Targets are numeric(10,2). Avoid displaying a false tie or hiding a small nonzero value.
+function actualNumber(value: number, target: number): string {
+  const rounded = goalNumber(value);
+  const matchesTarget = rounded === goalNumber(target) && value !== target;
+  const hidesSmallValue = (rounded === '0' || rounded === '-0') && value !== 0;
+  if (!matchesTarget && !hidesSmallValue) return rounded;
+  const precise = preciseFormat.format(value);
+  if (precise !== rounded) return precise;
+  const boundary = matchesTarget ? target : 0;
+  return (value < boundary ? '< ' : '> ') + goalNumber(boundary);
 }
 
 export function goalUnit(code: GoalMetricCode, team = false, value?: number): string {
@@ -191,10 +213,22 @@ export function goalUnit(code: GoalMetricCode, team = false, value?: number): st
   return unit + (team && metric.perMember ? ' / member' : '');
 }
 
+export function goalValueParts(goal: GoalResult, team = false): [string, string] {
+  if (goalStatus(goal) === 'no_data' || goal.actual === null) return ['—', ''];
+  const value = actualNumber(goal.actual, goal.target);
+  return goal.metric === 'attendance_rate' ? [`${value}%`, '']
+    : [value, goalUnit(goal.metric, team, goal.actual)];
+}
+
 export function goalValue(goal: GoalResult, team = false): string {
-  if (goalStatus(goal) === 'no_data' || goal.actual === null) return '—';
-  return goal.metric === 'attendance_rate' ? `${goalNumber(goal.actual)}%`
-    : `${goalNumber(goal.actual)} ${goalUnit(goal.metric, team, goal.actual)}`;
+  return goalValueParts(goal, team).filter(Boolean).join(' ');
+}
+
+// Descriptive only. The API assesses the goal using all worked days.
+export function scheduledAttendance(attendance: NonNullable<GoalResult['attendance']>): string | null {
+  const { expectedDays, scheduledDaysAttended } = attendance;
+  if (expectedDays <= 0 || scheduledDaysAttended === undefined) return null;
+  return `${goalNumber(scheduledDaysAttended / expectedDays * 100)}%`;
 }
 
 export function goalTarget(goal: GoalResult, team = false): string {
@@ -205,10 +239,25 @@ export function goalTarget(goal: GoalResult, team = false): string {
 
 export function goalContext(goal: GoalResult, team = false): string {
   if (goal.metric === 'attendance_rate' && goal.attendance) {
-    return `${goalNumber(goal.attendance.workedDays)} of ${goalNumber(goal.attendance.expectedDays)} expected workdays attended`;
+    const { workedDays, expectedDays } = goal.attendance;
+    return `${goalNumber(workedDays)} ${workedDays === 1 ? 'day' : 'days'} worked / ${goalNumber(expectedDays)} expected`;
+  }
+  const count = goal.missingClockOutCount ?? 0;
+  if (goal.metric === 'active_hours' && count > 0) {
+    return count === 1 ? '1 missing clock-out. Active hours use the scheduled end time for that shift.'
+      : `${count} missing clock-outs. Active hours use the scheduled end times for those shifts.`;
   }
   if (goal.metric === 'avg_reply_time') return goalStatus(goal) === 'no_data' ? 'No eligible replies in this month' : 'Replies to coworkers while clocked in';
   const metric = goalMetrics.find(item => item.code === goal.metric)!;
   if (team && metric.perMember) return 'Average per team member';
   return metric.higherIsBetter ? 'At least the monthly target' : 'At most the monthly target';
+}
+
+export function overtimeLimit(goal: GoalResult, team: boolean): string | null {
+  if (goal.metric !== 'approved_overtime_hours' || goal.actual === null || goalStatus(goal) === 'no_data') return null;
+  if (goal.actual < goal.target) return 'Within overtime limit';
+  if (goal.actual === goal.target) return 'At overtime limit';
+  const excess = goal.actual - goal.target;
+  const hours = actualNumber(excess, 0);
+  return `${hours} ${hours === '1' ? 'hour' : 'hours'}${team ? ' per member' : ''} over the limit`;
 }

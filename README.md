@@ -166,7 +166,13 @@ The cards and chart show totals for the current selection. The team table shows 
 Open **Goals** after signing in. The first visit selects the latest month with a visible target
 (November 2026 in the supplied data). Choose June–November 2026 to explore results.
 An explicit month with no targets shows an empty view. Team leads and HR can expand
-authorized member results. Admin sees team summaries and their own personal results.
+authorized member results and see the assigned lead on team cards and in the team
+overview. Admin sees team summaries and their own personal results.
+The attendance goal counts all days worked and can exceed 100%. The row below it
+shows scheduled attendance, missed days and extra days worked. HR and team leads
+also see how many members missed each personal target, even when the team met its goal.
+Active hours flag shifts with estimated clock-outs. Approved
+overtime shows how the result compares with the monthly limit.
 See [goal calculations and access](docs/metrics.md) for the rules and API examples.
 
 ### Payroll
