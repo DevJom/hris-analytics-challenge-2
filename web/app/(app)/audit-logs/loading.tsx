@@ -3,7 +3,10 @@ export default function AuditLogsLoading() {
     <div className="h-8 w-40 animate-pulse rounded bg-muted" />
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[1, 2, 3, 4].map(item =>
       <div key={item} className="h-20 animate-pulse rounded-xl bg-muted" />)}</div>
-    <div className="h-44 animate-pulse rounded-xl bg-muted" />
-    <div className="h-80 animate-pulse rounded-xl bg-muted" />
+    <div className="space-y-5 rounded-2xl border bg-card p-5">
+      <div className="h-6 w-44 motion-safe:animate-pulse rounded bg-muted" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[1, 2, 3, 4].map(item => <div key={item} className="h-10 motion-safe:animate-pulse rounded-lg bg-muted" />)}</div>
+      <div className="h-72 motion-safe:animate-pulse rounded-lg bg-muted" />
+    </div>
   </section>;
 }

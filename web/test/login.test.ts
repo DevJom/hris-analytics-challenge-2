@@ -46,9 +46,9 @@ function signIn() {
 }
 
 describe('sign-in feedback', () => {
-  it('sets the session and redirects to Employees after success', async () => {
+  it('sets the session and redirects to Dashboard after success', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ token: 'demo-session' })));
-    await expect(signIn()).rejects.toThrow('Redirect /employees');
+    await expect(signIn()).rejects.toThrow('Redirect /dashboard');
     expect(setCookie).toHaveBeenCalledWith(SESSION_COOKIE, 'demo-session', expect.objectContaining({ httpOnly: true }));
   });
 
