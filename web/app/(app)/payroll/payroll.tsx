@@ -16,6 +16,7 @@ import {
   formatPayday, payrollTotals, payrollView, pesos, type PayPeriod, type PayrollFilters, type Payslip,
 } from '@/lib/payroll';
 import { cn } from '@/lib/utils';
+import { PageTitle } from '../page-title';
 import { exportPayroll } from './export';
 import { PayrollTable } from './payroll-table';
 import styles from './payroll.module.css';
@@ -160,7 +161,7 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
     <section aria-label="Payroll" aria-busy={pending} className={cn(styles.payroll, '@container flex flex-col gap-(--gap)')}>
       <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-3 @min-[45rem]:grid-cols-[1fr_auto_auto] @4xl:gap-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight [@media(min-height:54rem)]:text-3xl">Payroll</h1>
+          <PageTitle>Payroll</PageTitle>
           <p className="mt-1 hidden text-sm text-muted-foreground @5xl:block">Review payslips and export period totals.</p>
         </div>
         <div className="col-span-full row-start-2 grid gap-x-4 gap-y-1.5 @lg:grid-cols-[minmax(0,1fr)_auto] @min-[45rem]:col-span-1 @min-[45rem]:row-auto @3xl:gap-x-6">
