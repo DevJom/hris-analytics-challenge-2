@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:database": "vitest run --config vitest.database.config.ts"
   },
   "engines": {
     "node": ">=22"
