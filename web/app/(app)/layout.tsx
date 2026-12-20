@@ -1,6 +1,7 @@
 import { Bell, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getViewer } from '@/lib/page-data';
+import { canViewPayroll } from '@/lib/payroll';
 import { fullName, initials, roleLabel } from '@/lib/format';
 import { AppNav } from './app-nav';
 import { LoadFailure } from './load-failure';
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--bar-height)_1fr] bg-background text-foreground [--bar-height:4.25rem] lg:grid-cols-[auto_minmax(0,1fr)]">
-      <AppNav>
+      <AppNav payroll={canViewPayroll(me.role)}>
         <Button
           variant="ghost"
           size="icon"

@@ -6,10 +6,11 @@ export const DEFAULT_EMPLOYEE_PAGE_SIZE = EMPLOYEE_PAGE_SIZES[0];
 
 interface SearchableEmployee extends PersonName {
   employeeNo: string;
-  workEmail: string;
+  workEmail?: string;
 }
 
 export interface DirectoryEmployee extends SearchableEmployee {
+  workEmail: string;
   status: string;
   team: { name: string };
   position: { title: string };
@@ -113,7 +114,7 @@ export function getDirectoryView(employees: readonly DirectoryEmployee[], params
   return { ...getEmployeePage(filtered, '', params.page, params.pageSize), ...controls };
 }
 
-function searchEmployees<T extends SearchableEmployee>(employees: readonly T[], search: string) {
+export function searchEmployees<T extends SearchableEmployee>(employees: readonly T[], search: string) {
   const terms = normalize(search).split(/\s+/).filter(Boolean);
   if (!terms.length) return employees;
   return employees.filter((employee) => {
