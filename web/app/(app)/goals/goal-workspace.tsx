@@ -9,6 +9,7 @@ import {
   type GoalDataState, type GoalFilters, type GoalTeam, type GoalViewer,
 } from '@/lib/goals';
 import { cn } from '@/lib/utils';
+import { PageTitle } from '../page-title';
 import { GoalBreakdownSection, GoalProgress, GoalSkeleton } from './goal-breakdown-section';
 import { GoalMemberList } from './goal-member-list';
 import { GoalListFilterBar } from './goal-list-filters';
@@ -110,7 +111,13 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
   const description = view === 'self' ? `${viewer.name} · ${viewer.employeeNo}` : selectedTeam?.department || (response ? `${teams.length} teams · ${goalMonthLabel(month)}` : goalMonthLabel(month));
 
   return <div className={styles.goals} ref={root}>
-    <header className={styles['page-heading']}><div><p className={styles.eyebrow}>Performance &amp; development</p><h1>Goals</h1><p>Monthly targets. A clear view of where you stand.</p></div><span className={styles['page-month']}><CalendarDays aria-hidden="true" />{goalMonthLabel(month)}</span></header>
+    <header className={styles['page-heading']}>
+      <div>
+        <PageTitle>Goals</PageTitle>
+        <p>Monthly targets. A clear view of where you stand.</p>
+      </div>
+      <span className={styles['page-month']}><CalendarDays aria-hidden="true" />{goalMonthLabel(month)}</span>
+    </header>
     {view === 'team' && selectedTeam && teams.length > 1 && <div className={styles.breadcrumbs}><button type="button" className={styles['back-link']} onClick={() => updateTeam(null)}><ArrowLeft aria-hidden="true" />All teams</button><span>/</span><span>{selectedTeam.name}</span></div>}
     <GoalSummarySection title={title} description={description} identity={view === 'self' ? 'My goals' : selectedTeam?.name || 'Team goals'} initials={view === 'self' ? viewer.initials : undefined} goals={goals} teams={allTeams && response ? teams : undefined} controls={controls}
       notice={emptyMonth ? <div className={styles['month-notice']} role="status">

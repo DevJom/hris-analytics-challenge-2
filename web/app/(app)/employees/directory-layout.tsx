@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { DirectoryOptions, SortColumn } from '@/lib/employee-directory';
 import { cn } from '@/lib/utils';
+import { PageTitle } from '../page-title';
 import { EmployeeNavigation } from './employee-navigation';
 import styles from './directory.module.css';
 
@@ -10,7 +11,7 @@ export function DirectoryFrame({ children }: { children: ReactNode }) {
   return (
     <section aria-labelledby="employees-heading" className={cn(styles.directory, '@container flex max-h-full flex-col gap-(--directory-gap)')}>
       <header className="shrink-0">
-        <h1 id="employees-heading" className="text-2xl font-semibold tracking-tight [@media(min-height:54rem)]:text-3xl [@media(min-height:58rem)]:sm:text-4xl">Employees</h1>
+        <PageTitle id="employees-heading">Employees</PageTitle>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base [@media(max-height:54rem)]:hidden">Find people, their teams, and work contact details.</p>
       </header>
 

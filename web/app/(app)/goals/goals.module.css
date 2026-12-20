@@ -20,9 +20,7 @@
 .month-notice button { color: var(--goal-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .goals svg { width: 18px; height: 18px; flex-shrink: 0; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
-.page-heading h1 { color: var(--goal-deep); font-size: 36px; font-weight: 700; letter-spacing: -1px; line-height: 1.2; }
 .page-heading p:last-child { color: var(--muted-foreground); font-size: 15px; margin-top: 7px; }
-.eyebrow { color: var(--primary); font-size: 12px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 5px; }
 .page-month { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted-foreground); }
 .panel { background: var(--card); border: 1px solid var(--goal-border); border-radius: 20px; box-shadow: 0 6px 18px #143c4e0d,0 1px 3px #143c4e0a; }
 .overview-panel { display: grid; grid-template-columns: 153px minmax(0,1fr); gap: 25px; padding: 24px; margin-bottom: 24px; }
@@ -146,7 +144,7 @@
 @media(max-width:640px) {
   .list-filters { display: grid; grid-template-columns: minmax(0,1fr); align-items: stretch; }.list-filter-field select { font-size: 16px; }
   .member-search { padding: 0 16px 16px; }.list-search { max-width: none; }.list-search input { font-size: 16px; }
-  .page-heading { margin-bottom: 20px; }.page-heading h1 { font-size: 32px; }.page-heading p:last-child { font-size: 14px; }.page-month { display: none; }
+  .page-heading { margin-bottom: 20px; }.page-heading p:last-child { font-size: 14px; }.page-month { display: none; }
   .overview-panel { grid-template-columns: 1fr; gap: 18px; padding: 18px; margin-bottom: 20px; }.overview-identity { flex-direction: row; justify-content: flex-start; text-align: left; border-right: 0; border-bottom: 1px solid var(--goal-border); padding: 0 0 16px; gap: 10px; flex-wrap: wrap; }.overview-avatar { width: 42px; height: 42px; font-size: 17px; margin: 0; }.overview-avatar svg { width: 23px; height: 23px; }.overview-identity > span { margin-left: auto; }
   .overview-head h2 { font-size: 18px; }.overview-head > div:first-child { width: 100%; }.view-controls { width: 100%; gap: 8px; }.view-controls .select-field { flex: 1 1 125px; min-width: 0; }.select-field input,.select-field select { width: 100%; min-height: 42px; font-size: 16px; }.scope-switch { width: 100%; }.scope-switch button { min-height: 39px; }
   .overview-stats { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px 12px; }.overview-stat strong { font-size: 20px; }.stat-context { font-size: 11px; }.progress-legend { gap: 10px; font-size: 12px; }.progress-total { margin-left: 0; }
