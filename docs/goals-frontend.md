@@ -1,11 +1,24 @@
 # Goals frontend handoff — issue #4
 
 M8's Goals page is available at `/goals`, in the existing authenticated app shell.
-The sidebar adds the existing Lucide Target icon. No API routes, schema, seed data,
-authentication behavior or other pages are changed. The standalone preview and
-machine-specific tools/settings remain local and are excluded from the feature.
+The sidebar uses the Lucide Target icon. The standalone preview and machine-specific
+tools remain local.
 
-## Current state
+## Connected page
+
+M4 connected the page to `GET /goals` via the server-side `pageData` helper.
+The first visit opens the latest visible goal month. An explicit month stays selected
+even when empty. The month selector lists months with visible targets. Empty links
+offer a shortcut to the latest available results. The API implements the role and missing-value rules described below.
+The all-teams overview uses cards for team selection. After opening a team, viewers
+with multiple permitted teams can use the dropdown to switch teams. Returning to
+All teams restores the cards and hides the dropdown.
+See [monthly API](metrics.md#monthly-api) for the current behavior.
+
+## Original M8 handoff before connection
+
+<details>
+<summary>Historical notes and checks from the original frontend handoff</summary>
 
 The page uses the real account from `getViewer()` and shows the temporary message
 **Goals data is not available yet.** There are no synthetic names, teams, targets,
@@ -140,3 +153,5 @@ app; preserve its theme and navigation; use larger type, clearer boundaries and
 rounder cards; retain smooth scope/card/member transitions; show an ordinary
 unconnected state without synthetic records; keep local setup and preview private;
 leave commit/push to the contributor. No unresolved check failures remain.
+
+</details>

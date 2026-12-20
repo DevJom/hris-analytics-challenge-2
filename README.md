@@ -107,6 +107,14 @@ Select **Employee**, **Team**, or **Position** to sort alphabetically. Select it
 
 The shadcn/ui components live in `web/components/ui`. The theme lives in `web/app/globals.css`, and the registry configuration is in `web/components.json`. [shadcn/ui documentation](https://ui.shadcn.com/docs/components)
 
+## Goals
+
+Open **Goals** after signing in. The first visit selects the latest month with a visible target
+(November 2026 in the supplied data). Choose June–November 2026 to explore results.
+An explicit month with no targets shows an empty view. Team leads and HR can expand
+authorized member results. Admin sees team summaries and their own personal results.
+See [goal calculations and access](docs/metrics.md) for the rules and API examples.
+
 ## API
 
 The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an `Authorization: Bearer <token>` header.
@@ -116,6 +124,7 @@ The API runs at <http://localhost:4000>. Send the token from `/auth/login` in an
 | `GET /health` | Shows whether the API and the database are up |
 | `POST /auth/login` | Signs in. Body: `{ "email": "...", "password": "..." }`. Returns a token |
 | `GET /auth/me` | The signed-in user |
+| `GET /goals?month=2026-06&team=1` | Personal goals and authorized team results. Both filters are optional. |
 | `GET /employees?search=` | Lists employees. `search` matches name, employee number or email |
 | `GET /employees/export` | Returns the work directory fields for CSV export to active HR and Admin accounts |
 | `GET /employees/:id` | One employee |
