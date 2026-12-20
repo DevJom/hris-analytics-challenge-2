@@ -52,6 +52,17 @@
 
 ## Roles
 
+Employee personal information uses the current database account role. HR can view
+full records. Admin can view masked records across teams. A team lead has masked
+access to members of teams they currently lead and full access to their own
+record. An employee has full access only to their own record. Masked responses
+include redacted personal fields. Ordinary directory results remain available to signed-in users.
+Emergency contacts are withheld from these employee responses.
+Each returned personal record is logged in `personal_info_audit_logs` before the
+API sends it. The audit row records the current user ID, subject employee ID,
+role, access level, endpoint and database timestamp. A failed audit write
+withholds the protected response. Audit rows contain no personal field values.
+
 | Role | Who |
 |---|---|
 | `admin` | Runs the system |

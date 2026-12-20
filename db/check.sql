@@ -33,6 +33,16 @@ UNION ALL SELECT 'goals', count(*) FROM goals
 
 CREATE TEMP TABLE results (ord serial, check_name text, problems bigint);
 
+INSERT INTO results (check_name, problems)
+SELECT 'personal information is encrypted', count(*)
+FROM employee_personal_info WHERE NOT is_encrypted
+  OR birth_date NOT LIKE 'v1:%' OR sex NOT LIKE 'v1:%'
+  OR civil_status NOT LIKE 'v1:%' OR mobile_number NOT LIKE 'v1:%'
+  OR personal_email NOT LIKE 'v1:%' OR home_address NOT LIKE 'v1:%'
+  OR sss_number NOT LIKE 'v1:%' OR philhealth_number NOT LIKE 'v1:%'
+  OR pagibig_number NOT LIKE 'v1:%' OR tin NOT LIKE 'v1:%'
+  OR bank_name NOT LIKE 'v1:%' OR bank_account_number NOT LIKE 'v1:%';
+
 INSERT INTO results (check_name, problems) SELECT 'no table is empty', (CASE WHEN EXISTS (SELECT 1 FROM departments) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM positions) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM shifts) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM teams) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM employees) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM employee_personal_info) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM emergency_contacts) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM users) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM shift_assignments) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM holidays) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM attendance_logs) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM leave_types) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM leave_balances) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM leave_requests) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM overtime_requests) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM pay_periods) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM payroll_settings) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM payslips) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM channels) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM channel_members) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM messages) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM restricted_message_events) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM idle_periods) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM app_usage) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM kpi_metrics) THEN 0 ELSE 1 END) + (CASE WHEN EXISTS (SELECT 1 FROM goals) THEN 0 ELSE 1 END);
 
 INSERT INTO results (check_name, problems) SELECT 'every link points to a real row',

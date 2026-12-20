@@ -2,7 +2,7 @@
   "name": "hris-analytics-challenge",
   "private": true,
   "scripts": {
-    "db:load": "docker compose exec -T db sh /seed/load.sh",
+    "db:load": "docker compose exec -T api node dist/scripts/import-personal-info.js --check-key && docker compose exec -T db sh /seed/load.sh && docker compose exec -T api node dist/scripts/import-personal-info.js /seed-data/employee_personal_info.csv.gz",
     "db:check": "docker compose exec -T db sh /seed/check.sh"
   }
 }

@@ -66,7 +66,7 @@ Personal and sensitive details. All values are made up but use real formats.
 | Column | Type | Meaning |
 |---|---|---|
 | employee_id | integer | → employees. Primary key |
-| birth_date | date | |
+| birth_date | text | Versioned encrypted date-only value |
 | sex | text | `F` or `M` |
 | civil_status | text | `single`, `married`, `separated` or `widowed` |
 | mobile_number | text | Mobile number, for example `0917 123 4567` |
@@ -78,6 +78,10 @@ Personal and sensitive details. All values are made up but use real formats.
 | tin | text | Tax identification number, `NNN-NNN-NNN-NNN` |
 | bank_name | text | Bank for salary |
 | bank_account_number | text | Bank account number |
+| is_encrypted | boolean | Conversion marker. The API withholds unconverted rows |
+
+All twelve personal fields, including `birth_date`, contain authenticated
+encrypted text after migration or loading. The API decrypts permitted views.
 
 ### emergency_contacts (about 140 rows)
 
@@ -88,6 +92,15 @@ Personal and sensitive details. All values are made up but use real formats.
 | name | text | Contact's full name |
 | relationship | text | For example `Mother`, `Spouse`, `Friend` |
 | mobile_number | text | Contact's mobile number |
+
+### personal_info_audit_logs
+
+Records each full or masked personal information disclosure. `viewer_id` is
+the authenticated user ID and `employee_id` is the subject employee ID.
+`viewer_role`, `access_level`, `endpoint` and the timezone-aware `accessed_at`
+record the decision and time. IDs are retained as historical identifiers
+without foreign keys, so a disposable seed reload cannot cascade into audit
+history. The table contains no protected field values.
 
 ### users (100 rows, one per employee)
 

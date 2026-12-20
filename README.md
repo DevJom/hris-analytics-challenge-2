@@ -29,13 +29,21 @@ These ports must be free: `5433` (database), `4000` (API) and `3000` (web).
 
 ## Set up
 
+Employee personal information needs a dedicated encryption key and a separate
+JWT signing secret in `api/.env`. Create them in step 1 below. See [Employee Data Privacy](#employee-data-privacy)
+for upgrade and reload instructions.
+
 Clone your fork first. Run every command from the repo's root folder unless a step says otherwise.
 
 1. Create the API settings file:
 
    ```sh
    cp api/.env.example api/.env
+   node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='api/.env';let s=fs.readFileSync(p,'utf8');for(const name of ['PERSONAL_INFO_ENCRYPTION_KEY','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('base64');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
    ```
+
+   The second command writes missing random values without displaying them or
+   replacing existing values. Retain both values for restarts and upgrades.
 
 2. Start the database and the API. The first run downloads and builds images, so it takes a few minutes.
 
@@ -51,7 +59,7 @@ Clone your fork first. Run every command from the repo's root folder unless a st
 
    You should see `{"status":"ok","database":"ok"}`.
 
-4. Load the data. This takes less than a minute.
+4. Load the synthetic data into a disposable database. This empties the seed tables.
 
    ```sh
    npm run db:load
@@ -73,6 +81,108 @@ Clone your fork first. Run every command from the repo's root folder unless a st
    ```
 
 7. Open <http://localhost:3000> and sign in with a test account below.
+
+## Employee Data Privacy
+
+The `employee_personal_info` table protects twelve fields: birth date, sex,
+civil status, mobile number, personal email, home address, SSS number,
+PhilHealth number, Pag-IBIG number, TIN, bank name and bank account number.
+Employee IDs and relationships remain unchanged. Work directory fields such as
+employee number, name, team, position and work email remain ordinary directory
+data. Employee list and detail responses omit emergency contacts and salary.
+
+Each personal field uses Node.js AES-256-GCM with a fresh random 12-byte IV and
+a 16-byte authentication tag. Stored text has a versioned `v1` envelope. The
+dedicated `PERSONAL_INFO_ENCRYPTION_KEY` must be canonical Base64 encoding of
+exactly 32 random bytes. `JWT_SECRET` is also required for authentication and
+must contain at least 32 bytes from a separate random value. Neither has a hardcoded fallback. Put both in
+ignored `api/.env`, keep secure backups outside Git, and reuse them after every restart
+or upgrade. Losing or changing it makes existing encrypted records unreadable.
+For a new installation, first copy `api/.env.example` as shown in [Set up](#set-up),
+then run this command from the root. It writes missing values without printing
+or replacing an existing value:
+
+```sh
+node -e "const fs=require('node:fs'),crypto=require('node:crypto'),p='api/.env';let s=fs.readFileSync(p,'utf8');for(const name of ['PERSONAL_INFO_ENCRYPTION_KEY','JWT_SECRET']){const line=new RegExp('^'+name+'=(.*)$','m'),match=s.match(line);if(match&&match[1].trim())continue;const entry=name+'='+crypto.randomBytes(32).toString('base64');s=match?s.replace(line,entry):s.trimEnd()+'\n'+entry+'\n'}fs.writeFileSync(p,s)"
+```
+
+Docker Compose passes `api/.env` to the API container and mounts the compressed
+seed files read-only. On a **fresh disposable database**, these root commands
+build and start the services, load encrypted personal records with the other
+synthetic data, and check the loaded rows:
+
+```sh
+docker compose up -d --build
+npm run db:load
+npm run db:check
+```
+
+`npm run db:load` checks the encryption key before emptying the seed tables.
+It imports the other CSV files through PostgreSQL, then imports personal CSV
+records through the API encryption utility. It is destructive for seed tables;
+**never use it to upgrade an existing database you need to keep**. The audit
+table is outside the seed truncation list and has no cascading foreign keys.
+
+For an **existing populated database**, preserve its data and encryption key.
+Update the application and run these root commands without `db:load`:
+
+```sh
+docker compose up -d db
+docker compose up -d --build api
+```
+
+The API container runs `prisma migrate deploy` before starting. The API then
+converts any plaintext personal rows in one database transaction, verifies
+round trips, and starts listening only after conversion succeeds. Encrypted
+rows are authenticated and left unchanged. An interruption rolls the
+transaction back; restart the API with the same key to retry. For a local API
+connected to an already migrated database, the explicit conversion command is
+`npm --prefix api run db:migrate-personal-info`. Configure `api/.env` with a
+reachable `DATABASE_URL` first. Do not run a database reset or seed reload to
+recover a failed upgrade.
+
+| Signed-in role | Personal information access |
+|---|---|
+| HR | Full records for every employee |
+| Admin | Masked records for every employee, including self |
+| Team lead | Masked records for members of teams they currently lead; full own record; none outside those teams |
+| Employee | Full own record; none for other employees |
+
+The API checks the current active account and team relationships in the
+database. A denied personal view still returns permitted work directory data.
+Masked fields never return the encrypted database value: for example, a
+synthetic mobile `09123456789` becomes `*******6789`, and a birth date becomes
+`****-**-**`. Short or malformed values are fully redacted. Every displayed
+full or masked personal record creates a row in `personal_info_audit_logs`
+before the response is sent. The row contains viewer user ID, subject employee
+ID, role, access level, endpoint and timestamp, without personal values. If an
+audit write fails, the protected response is withheld. The HR/Admin directory
+export contains work fields only and creates no personal view audit entry.
+
+Run the backend checks from the root:
+
+```sh
+npm --prefix api test -- test/personal-info.test.ts
+npm --prefix api test
+npm --prefix api run lint
+npm --prefix api run typecheck
+```
+
+The separate database suites use `npm --prefix api run test:privacy-database`
+and `npm --prefix api run test:privacy-api`. They require explicitly named,
+isolated disposable PostgreSQL databases; see [data privacy testing](docs/data-privacy.md#testing)
+before running them. For schema validation, run `cd api` followed by
+`npx prisma validate`.
+
+If startup reports a missing `JWT_SECRET`, generate it in `api/.env` without
+replacing the encryption key. If startup reports a personal information
+migration failure, check that the original key is still configured and that
+the database has the new migrations.
+If `db:load` fails after emptying tables, rerun it only against that disposable
+database after fixing the cause. A failed key, decryption or audit operation
+never returns plaintext or ciphertext through the employee API. See the
+[technical privacy documentation](docs/data-privacy.md) and
+[M5 verification report](docs/m5-verification.md) for details.
 
 ## Test accounts
 
@@ -180,6 +290,8 @@ Or run `docker compose exec db psql -U hris -d hris`.
 - [Payroll rules](docs/payroll-rules.md): how pay is calculated.
 - [Metrics](docs/metrics.md): how each goal metric is measured.
 - [Architecture](docs/architecture.md): how the parts fit together.
+- [Employee data privacy](docs/data-privacy.md): encryption, migration, access and audit rules.
+- [M5 verification](docs/m5-verification.md): observed checks and remaining gaps.
 - [Contributing](CONTRIBUTING.md): branches, commits and pull requests.
 
 ## Time zone
