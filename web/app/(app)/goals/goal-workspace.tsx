@@ -4,13 +4,14 @@ import { useLayoutEffect, useOptimistic, useRef, useState, useTransition } from 
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CalendarDays, Users } from 'lucide-react';
 import {
-  canViewMembers, canViewTeams, goalMetrics, goalMonthLabel, goalStatus, goalStatusLabel,
+  canViewMembers, canViewTeams, defaultGoalListFilters, filterGoalTeams, goalMetrics, goalMonthLabel, goalStatus, goalStatusLabel,
   goalsHref, personalGoalResults, selectedGoalTeam, summarizeGoals, validGoalMonth, visibleGoalTeams,
   type GoalDataState, type GoalFilters, type GoalTeam, type GoalViewer,
 } from '@/lib/goals';
 import { cn } from '@/lib/utils';
 import { GoalBreakdownSection, GoalProgress, GoalSkeleton } from './goal-breakdown-section';
 import { GoalMemberList } from './goal-member-list';
+import { GoalListFilterBar } from './goal-list-filters';
 import { GoalSummarySection } from './goal-summary-section';
 import styles from './goals.module.css';
 
@@ -33,6 +34,7 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
   const router = useRouter();
   const [storedView, setView] = useState(initialFilters.view);
   const [teamId, setTeamId] = useState(initialFilters.teamId);
+  const [teamFilters, setTeamFilters] = useState(defaultGoalListFilters);
   const [month, setOptimisticMonth] = useOptimistic(initialFilters.month);
   const [pending, startTransition] = useTransition();
   const root = useRef<HTMLDivElement>(null);
@@ -40,6 +42,7 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
   const view = canViewTeams(viewer.role) ? storedView : 'self';
   const response = result.state === 'ready' && result.data.month === month ? result.data : null;
   const teams = response ? visibleGoalTeams(response, viewer.role) : [];
+  const visibleTeams = filterGoalTeams(teams, teamFilters.query, teamFilters.status, teamFilters.sort);
   const selectedTeam = selectedGoalTeam(teams, teamId);
   const ownGoals = response ? personalGoalResults(response, viewer) : [];
   const goals = view === 'self' ? ownGoals : selectedTeam?.goals ?? [];
@@ -119,8 +122,12 @@ export function GoalWorkspace({ viewer, initialFilters, result }: { viewer: Goal
         : view === 'self' ? <GoalBreakdownSection goals={ownGoals} title="My monthly goals" subtitle="Your actual results, alongside the targets for this month." />
           : selectedTeam ? <>
             <GoalBreakdownSection goals={selectedTeam.goals} title="Team goals" subtitle={`${selectedTeam.name} · ${goalMonthLabel(month)}`} team />
-            {canViewMembers(viewer.role) && selectedTeam.members && <GoalMemberList members={selectedTeam.members} teamName={selectedTeam.name} />}
-          </> : teams.length ? <section aria-labelledby="goal-teams-heading"><div className={cn(styles['section-heading'], styles['outside-heading'])}><div><h2 id="goal-teams-heading">Choose a team</h2><p>Open a team to review its goals{canViewMembers(viewer.role) ? ' and member results' : ''}.</p></div><span className={styles['section-count']}>{teams.length} teams</span></div><div className={styles['team-grid']}>{teams.map((team, index) => <GoalTeamCard key={team.id} team={team} index={index} onOpen={() => updateTeam(team.id)} />)}</div></section>
+            {canViewMembers(viewer.role) && selectedTeam.members && <GoalMemberList key={selectedTeam.id} members={selectedTeam.members} teamName={selectedTeam.name} />}
+          </> : teams.length ? <section aria-labelledby="goal-teams-heading"><div className={cn(styles['section-heading'], styles['outside-heading'])}><div><h2 id="goal-teams-heading">Choose a team</h2><p>Open a team to review its goals{canViewMembers(viewer.role) ? ' and member results' : ''}.</p></div><span className={styles['section-count']} role="status">{teamFilters.query.trim() || teamFilters.status !== 'all' ? `${visibleTeams.length} of ${teams.length}` : teams.length} teams</span></div>
+            <div className={styles['team-search']}><GoalListFilterBar id="goal-team-search" label="Search teams by name" value={teamFilters} onChange={setTeamFilters} controls="goal-team-results" /></div>
+            <div id="goal-team-results" className={styles['team-grid']}>{visibleTeams.map((team, index) => <GoalTeamCard key={team.id} team={team} index={index} onOpen={() => updateTeam(team.id)} />)}</div>
+            {!visibleTeams.length && <p className={cn(styles.panel, styles['search-empty'])}>No teams match your filters.</p>}
+          </section>
             : <GoalBreakdownSection goals={[]} title="Team goals" />}
     </div>
     <p className="sr-only" aria-live="polite">Showing {view === 'self' ? 'your personal' : 'team'} goals for {goalMonthLabel(month)}.</p>
