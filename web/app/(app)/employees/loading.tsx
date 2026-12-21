@@ -1,15 +1,15 @@
 import { Table, TableBody } from '@/components/ui/table';
 import { DEFAULT_EMPLOYEE_PAGE_SIZE } from '@/lib/employee-directory';
-import { DirectoryFrame, DirectoryTableHeader } from './directory-layout';
+import { DirectoryFrame, DirectorySummary, DirectoryTableHeader } from './directory-layout';
 import { EmployeeSearch } from './employee-search';
 import { EmployeeSkeletonRows, Skeleton } from './employee-skeleton';
 
 export default function EmployeesLoading() {
   return (
-    <DirectoryFrame>
+    <DirectoryFrame summary={<DirectorySummary />}>
       <span className="sr-only" role="status">Loading employees…</span>
       <EmployeeSearch
-        search="" pageSize={DEFAULT_EMPLOYEE_PAGE_SIZE} options={{}} teams={[]} positions={[]} canExport={false}
+        search="" pageSize={DEFAULT_EMPLOYEE_PAGE_SIZE} options={{}} teams={[]} positions={[]} statuses={[]}
       />
       <Table aria-busy="true" aria-label="Employee directory" className="text-[13px] leading-5 [&_thead]:text-sm">
         <DirectoryTableHeader loading />

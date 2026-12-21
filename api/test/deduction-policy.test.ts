@@ -163,6 +163,10 @@ const oracle = (shift: ShiftTimes, inMinutes: number, outMinutes: number) => ora
 const roundDiv = (num: bigint, den: bigint): bigint => (2n * num + den) / (2n * den);
 /** The money for `minutes` of paid time: salary x 12 / 261 / 480 per minute, rounded once. */
 const minutePay = (salary: bigint, minutes: number): bigint => roundDiv(salary * 12n * BigInt(minutes), 261n * 480n);
+/** Missed paid minutes, counting an absence as the full 480. */
+const missedEquivalent = (p: PayLines): number => p.deductibleMinutes + 480 * p.absentDays;
+/** Everything taken off for attendance: the late/undertime line plus the absence line. */
+const docked = (p: PayLines): bigint => p.lateUndertimeDeduction + p.absenceDeduction;
 /** The money for `days` whole days. */
 const dayPay = (salary: bigint, days: number): bigint => roundDiv(salary * 12n * BigInt(days), 261n);
 
@@ -255,31 +259,34 @@ describe('deduction policy: the stated cases, day shift, salary 24,000', () => {
   // 24,000 x 12 / 261 / 480 = 229.885... centavos a minute. Expected pesos are worked by hand:
   //   480 min = 110,344.83 -> 110,345   450 min = 103,448.28 -> 103,448
   //   300 min =  68,965.52 ->  68,966   240 min =  55,172.41 ->  55,172
-  const cases: { name: string; punch: Punch; deductible: number; worked: number; centavos: bigint }[] = [
-    { name: 'a log wholly after the shift (19:00-19:30) is worth a full absence', punch: [T('19:00'), T('19:30')], deductible: 480, worked: 0, centavos: 110_345n },
+  const cases: { name: string; punch: Punch; deductible: number; worked: number; centavos: bigint; absent?: true }[] = [
+    { name: 'a log wholly after the shift (19:00-19:30) is an absence', punch: [T('19:00'), T('19:30')], deductible: 0, worked: 0, centavos: 0n, absent: true },
     { name: '12:00-12:30 misses 450 paid minutes', punch: [T('12:00'), T('12:30')], deductible: 450, worked: 30, centavos: 103_448n },
     { name: '09:00-12:00 misses 300 paid minutes', punch: [T('09:00'), T('12:00')], deductible: 300, worked: 180, centavos: 68_966n },
     { name: '14:00-18:00 misses 240 paid minutes', punch: [T('14:00'), T('18:00')], deductible: 240, worked: 240, centavos: 55_172n },
     { name: 'the full shift misses nothing', punch: [T('09:00'), T('18:00')], deductible: 0, worked: 480, centavos: 0n },
   ];
 
-  it.each(cases)('$name', ({ punch, deductible, worked, centavos }) => {
+  it.each(cases)('$name', ({ punch, deductible, worked, centavos, absent }) => {
     const pay = oneDay(DAY_SHIFT, [punch]);
     expect(pay.deductibleMinutes).toBe(deductible);
     expect(pay.workedMinutes).toBe(worked);
     expect(pay.lateUndertimeDeduction).toBe(centavos);
-    expect(pay.absentDays).toBe(0);
-    expect(pay.absenceDeduction).toBe(0n);
+    expect(pay.absentDays).toBe(absent ? 1 : 0);
+    expect(pay.absenceDeduction).toBe(absent ? 110_345n : 0n);
   });
 
-  it('a day with no log is one absence, worth exactly the 480-minute deduction', () => {
+  it('a day with no log is one absence, worth exactly the 480-minute deduction, and so is a log off the shift', () => {
     const absent = pay(SALARY_24K, [day(WED)], []);
     expect(absent.absentDays).toBe(1);
     expect(absent.absenceDeduction).toBe(110_345n);
     expect(absent.lateUndertimeDeduction).toBe(0n);
     expect(absent.deductibleMinutes).toBe(0);
+    // A log that covers no paid shift minute is the same absence, through the same line.
     const offShift = oneDay(DAY_SHIFT, [[T('19:00'), T('19:30')]]);
-    expect(offShift.lateUndertimeDeduction).toBe(absent.absenceDeduction);
+    expect(offShift).toMatchObject({ absentDays: 1, absenceDeduction: absent.absenceDeduction, lateUndertimeDeduction: 0n, deductibleMinutes: 0 });
+    expect(offShift.netPay).toBe(absent.netPay);
+    expect(minutePay(SALARY_24K, 480)).toBe(absent.absenceDeduction);
   });
 
   it('keeps lateMinutes and undertimeMinutes as raw punch deviations, breaks included', () => {
@@ -304,15 +311,16 @@ describe('deduction policy: the stated cases, day shift, salary 24,000', () => {
       ['09:00', '13:00', 240, 240], // leaves as the break starts
       ['14:00', '18:00', 240, 240], // arrives as the break ends
       ['12:30', '13:30', 450, 30], // 30 paid minutes before the break only
-      ['13:15', '13:45', 480, 0], // entirely inside the break: nothing was worked
+      ['13:15', '13:45', 480, 0], // entirely inside the break: nothing was worked, so it is an absence
       ['13:45', '14:15', 465, 15], // 15 minutes of the break (unpaid), then 15 paid minutes
       ['09:00', '17:30', 30, 450],
       ['09:30', '18:00', 30, 450],
     ];
     for (const [i, o, missed, worked] of table) {
       const p = oneDay(DAY_SHIFT, [[T(i), T(o)]]);
-      expect([i, o, p.deductibleMinutes, p.workedMinutes]).toEqual([i, o, missed, worked]);
-      expect(p.lateUndertimeDeduction).toBe(minutePay(SALARY_24K, missed));
+      const absent = worked === 0;
+      expect([i, o, p.deductibleMinutes, p.workedMinutes, p.absentDays]).toEqual([i, o, absent ? 0 : missed, worked, absent ? 1 : 0]);
+      expect(docked(p)).toBe(minutePay(SALARY_24K, missed));
     }
   });
 
@@ -389,14 +397,18 @@ describe('deduction policy: independent minute-by-minute oracle', () => {
         const o = oracle(shift, start + a, start + b);
         const p = oneDay(shift, [[start + a, start + b]], salary);
         checked += 1;
+        // A log that covers no paid shift minute makes the day an absence instead of a 480-minute deduction.
+        const absent = o.worked === 0;
+        const missed = absent ? 0 : o.missed;
         const bad: Record<string, unknown> = {};
-        if (p.deductibleMinutes !== o.missed) bad.deductibleMinutes = [p.deductibleMinutes, o.missed];
+        if (p.deductibleMinutes !== missed) bad.deductibleMinutes = [p.deductibleMinutes, missed];
         if (p.workedMinutes !== o.worked) bad.workedMinutes = [p.workedMinutes, o.worked];
-        if (p.lateUndertimeDeduction !== minutePay(salary, o.missed)) bad.lateUndertimeDeduction = [String(p.lateUndertimeDeduction), String(minutePay(salary, o.missed))];
-        if (p.absentDays !== 0 || p.absenceDeduction !== 0n) bad.absence = [p.absentDays, String(p.absenceDeduction)];
+        if (p.lateUndertimeDeduction !== minutePay(salary, missed)) bad.lateUndertimeDeduction = [String(p.lateUndertimeDeduction), String(minutePay(salary, missed))];
+        if (p.absentDays !== (absent ? 1 : 0) || p.absenceDeduction !== (absent ? minutePay(salary, 480) : 0n)) bad.absence = [p.absentDays, String(p.absenceDeduction)];
         if (p.reviewDays !== 0) bad.reviewDays = p.reviewDays;
+        if (absent && (p.lateMinutes !== 0 || p.undertimeMinutes !== 0)) bad.rawOnAbsence = [p.lateMinutes, p.undertimeMinutes];
         // Raw deviations are only well defined when the punches touch the shift.
-        if (a < o.span && b > 0) {
+        if (!absent && a < o.span && b > 0) {
           if (p.lateMinutes !== Math.max(0, a)) bad.lateMinutes = [p.lateMinutes, Math.max(0, a)];
           if (p.undertimeMinutes !== Math.max(0, o.span - b)) bad.undertimeMinutes = [p.undertimeMinutes, Math.max(0, o.span - b)];
         }
@@ -408,15 +420,15 @@ describe('deduction policy: independent minute-by-minute oracle', () => {
     expect(failures).toHaveLength(0);
   });
 
-  it.each(SHIFTS)('%s shift: worked + deductible is 480 and the deduction never passes one absence', (_name, shift) => {
+  it.each(SHIFTS)('%s shift: worked + deductible, or one absence, is 480 and the deduction never passes one absence', (_name, shift) => {
     const absentDay = pay(SALARY_38K, [day(WED, { shift })], []);
     const failures: unknown[] = [];
     for (const [a, b] of pairs()) {
       const start = toMinutes(shift.start);
       const p = oneDay(shift, [[start + a, start + b]], SALARY_38K);
-      if (p.workedMinutes + p.deductibleMinutes !== 480) failures.push({ in: a, out: b, sum: p.workedMinutes + p.deductibleMinutes });
-      if (p.deductibleMinutes < 0 || p.deductibleMinutes > 480) failures.push({ in: a, out: b, deductible: p.deductibleMinutes });
-      if (p.lateUndertimeDeduction > absentDay.absenceDeduction) failures.push({ in: a, out: b, deduction: String(p.lateUndertimeDeduction), cap: String(absentDay.absenceDeduction) });
+      if (p.workedMinutes + missedEquivalent(p) !== 480) failures.push({ in: a, out: b, sum: p.workedMinutes + missedEquivalent(p) });
+      if (p.deductibleMinutes < 0 || p.deductibleMinutes > 480 || p.absentDays > 1) failures.push({ in: a, out: b, deductible: p.deductibleMinutes, absent: p.absentDays });
+      if (docked(p) > absentDay.absenceDeduction) failures.push({ in: a, out: b, deduction: String(docked(p)), cap: String(absentDay.absenceDeduction) });
     }
     expect(failures.slice(0, 5)).toEqual([]);
   });
@@ -547,13 +559,17 @@ describe('deduction policy: minute-by-minute oracle over several logs', () => {
       const o = oracleLogs(shift, set.effective);
       for (const salary of [SALARY_24K, SALARY_60K]) {
         const p = oneDay(shift, set.punches, salary);
+        // Logs that cover no paid shift minute make the day an absence instead of a 480-minute deduction.
+        const absent = o.worked === 0;
+        const missed = absent ? 0 : o.missed;
         const bad: Record<string, unknown> = {};
-        if (p.deductibleMinutes !== o.missed) bad.deductibleMinutes = [p.deductibleMinutes, o.missed];
+        if (p.deductibleMinutes !== missed) bad.deductibleMinutes = [p.deductibleMinutes, missed];
         if (p.workedMinutes !== o.worked) bad.workedMinutes = [p.workedMinutes, o.worked];
-        if (p.lateUndertimeDeduction !== minutePay(salary, o.missed)) bad.money = [String(p.lateUndertimeDeduction), String(minutePay(salary, o.missed))];
-        if (p.absentDays !== 0 || p.absenceDeduction !== 0n) bad.absence = [p.absentDays, String(p.absenceDeduction)];
+        if (p.lateUndertimeDeduction !== minutePay(salary, missed)) bad.money = [String(p.lateUndertimeDeduction), String(minutePay(salary, missed))];
+        if (p.absentDays !== (absent ? 1 : 0) || p.absenceDeduction !== (absent ? minutePay(salary, 480) : 0n)) bad.absence = [p.absentDays, String(p.absenceDeduction)];
         if (p.reviewDays !== 1) bad.reviewDays = p.reviewDays;
-        if (set.touchesShift) {
+        if (absent && (p.lateMinutes !== 0 || p.undertimeMinutes !== 0)) bad.rawOnAbsence = [p.lateMinutes, p.undertimeMinutes];
+        if (set.touchesShift && !absent) {
           if (p.lateMinutes !== Math.max(0, set.firstIn)) bad.lateMinutes = [p.lateMinutes, Math.max(0, set.firstIn)];
           if (p.undertimeMinutes !== Math.max(0, SPAN - set.lastOut)) bad.undertimeMinutes = [p.undertimeMinutes, Math.max(0, SPAN - set.lastOut)];
         }
@@ -569,11 +585,11 @@ describe('deduction policy: minute-by-minute oracle over several logs', () => {
   it.each(SHIFTS)('%s shift: invariants hold (480, one absence at most, order, adding a log, each split day one review day)', (_name, shift) => {
     const cap = pay(SALARY_38K, [day(WED, { shift })], []).absenceDeduction;
     const failures: unknown[] = [];
-    const key = (p: PayLines) => [p.deductibleMinutes, p.workedMinutes, p.lateUndertimeDeduction, p.lateMinutes, p.undertimeMinutes, p.reviewDays, p.netPay];
+    const key = (p: PayLines) => [p.deductibleMinutes, p.absentDays, p.workedMinutes, p.lateUndertimeDeduction, p.absenceDeduction, p.lateMinutes, p.undertimeMinutes, p.reviewDays, p.netPay];
     for (const [index, set] of logSets(shift, SETS, 9001 + toMinutes(shift.start)).entries()) {
       const full = oneDay(shift, set.punches, SALARY_38K);
-      if (full.workedMinutes + full.deductibleMinutes !== 480) failures.push({ set: index, rule: 'worked + deductible', value: full.workedMinutes + full.deductibleMinutes });
-      if (full.lateUndertimeDeduction > cap) failures.push({ set: index, rule: 'more than one absence', value: String(full.lateUndertimeDeduction) });
+      if (full.workedMinutes + missedEquivalent(full) !== 480) failures.push({ set: index, rule: 'worked + deductible', value: full.workedMinutes + missedEquivalent(full) });
+      if (docked(full) > cap || full.absentDays > 1) failures.push({ set: index, rule: 'more than one absence', value: String(docked(full)) });
       if (full.reviewDays !== 1) failures.push({ set: index, rule: 'review days', value: full.reviewDays });
 
       const reversed = oneDay(shift, [...set.punches].reverse(), SALARY_38K);
@@ -586,7 +602,7 @@ describe('deduction policy: minute-by-minute oracle over several logs', () => {
       for (let mask = 1; mask < (1 << n) - 1; mask += 1) {
         const subset = set.punches.filter((_, i) => (mask & (1 << i)) !== 0);
         const smaller = oneDay(shift, subset, SALARY_38K);
-        if (full.deductibleMinutes > smaller.deductibleMinutes || full.lateUndertimeDeduction > smaller.lateUndertimeDeduction || full.workedMinutes < smaller.workedMinutes || full.netPay < smaller.netPay) {
+        if (missedEquivalent(full) > missedEquivalent(smaller) || docked(full) > docked(smaller) || full.workedMinutes < smaller.workedMinutes || full.netPay < smaller.netPay) {
           failures.push({ set: index, rule: 'adding a log raised the deduction', mask, full: key(full).map(String), smaller: key(smaller).map(String) });
         }
       }

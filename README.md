@@ -250,17 +250,19 @@ Sign in with your work email and password. Use the eye button to show or hide yo
 
 Use the menu button beside the Kalinaw logo to collapse or expand the sidebar. On small screens it opens a drawer. Choose **Dashboard** or **Employees** to switch pages, or **Sign out** at the bottom to end the session. The profile shows your role and employee ID. The bell opens an empty notification panel until a feed is available.
 
-On **Employees**, search by name, employee ID, or work email. Results update as you type. Press Enter to search immediately. Search ignores case and accents, and you can combine terms. Open **All teams** or **All positions** and type to narrow the choices. Use the arrow keys and Enter to select, or Escape to dismiss the list.
+On **Employees**, the **Employees**, **Active**, and **No. of Teams** cards summarize the full directory. The team total counts distinct teams represented by employees. Search, filters, and pagination affect the table.
+
+Search by name, employee ID, or work email. Results update as you type. Press Enter to search immediately. Search ignores case and accents, and you can combine terms. Open **All teams**, **All positions**, or **All statuses** and type to narrow the choices. The status filter includes **Active**, **Resigned**, **AWOL**, and any additional statuses in the directory. Use the arrow keys and Enter to select, or Escape to dismiss the list.
 
 The directory shows ten placeholder rows while it first loads. During searches and filter changes, a small spinner appears in the search box and the current rows stay visible. When you change pages or the row limit, placeholders appear only if the update takes longer than 300 ms.
 
 If the directory cannot load, choose **Retry** to keep your search, filters, sort order and page. A temporary service outage leaves your session intact. If your session expires, sign in again when prompted.
 
-The **All employees**, **Active**, and **Resigned** counts reflect the search, team, and position across all pages. Choosing a status shows just those employees. Clearing the search keeps the filters. If nothing matches, **Show all employees** resets the search and filters.
+The search, team, position, and status filters work together. Clearing the search keeps the filters. If nothing matches, **Show all employees** resets the search and filters.
 
-HR and Admin users can choose **Export** beside the status tabs to download `employees.csv`. The file includes all matching employees across pages in the current sort order. It contains employee ID, name, team, position, work email and status. The button is disabled when no employees match.
+HR and Admin users can choose **Export** in the upper-right corner of the Employees page to download `employees.csv`. The file includes all matching employees across pages in the current sort order. It contains employee ID, name, team, position, work email and status. The button is disabled when no employees match.
 
-Select **Employee**, **Team**, or **Position** to sort alphabetically. Select it again to reverse the order. On narrow screens, use **Sort by**. The directory starts in employee ID order and shows 10 rows by default. Choose 10, 25, or 50 in the footer. When rows exceed the available space, scroll within the table to keep filters and pagination in view. Very short windows use normal page scrolling. The URL keeps the search, filters, sort, page, and row limit. Each row's three-dot menu opens a work profile or an email draft in your mail app.
+Select **Employee**, **Team**, or **Position** to sort alphabetically. Select it again to reverse the order. On narrow screens, use the sort dropdown. The directory starts in employee ID order and shows 10 rows by default. Choose 10, 25, or 50 in the footer. When rows exceed the available space, scroll within the table to keep filters and pagination in view. Very short windows use normal page scrolling. The URL keeps the search, filters, sort, page, and row limit. Each row's three-dot menu opens a work profile or an email draft in your mail app.
 
 The shadcn/ui components live in `web/components/ui`. The theme lives in `web/app/globals.css`, and the registry configuration is in `web/components.json`. [shadcn/ui documentation](https://ui.shadcn.com/docs/components)
 
@@ -292,9 +294,9 @@ Sign in as HR or Admin and open **Payroll** in the sidebar. The [payroll page](h
 
 Choose a **Pay period** to see its **Status** and **Payday**. Payday falls five calendar days after the period ends. Hover over or select the information icon beside Payday for an explanation.
 
-Search by name or employee ID, or filter by status, team and position. Choose 10, 25 or 50 employees per page. Scroll down the page to see the period total and pagination controls.
+Search by name or employee ID, or filter by status, team and position. Choose 10, 25 or 50 employees per page. The table shows up to 10 rows at a time. Scroll inside it to see additional rows on the selected page. The column headings and period total stay in view, with pagination below the table.
 
-Open **All statuses** and search for **Needs review** to see employees with flagged days. The number beside the option follows the current search, team and position filters. Open a flagged payslip to see the number of days to check. The API returns a count only. Check the attendance records for missing clock-outs, multiple logs on one shift date or logs during approved leave.
+Rows with flagged days have an amber background. Open **All statuses** and search for **Needs review** to show only those employees. The number beside the option follows the current search, team and position filters. Open a flagged payslip to see the number of days to check. The API returns a count only. Check the attendance records for missing clock-outs, multiple logs on one shift date or logs during approved leave.
 
 Select an employee to open their payslip. **Previous** and **Next** follow the filtered and sorted list across pages. Choose **Print payslip** (the printer icon on phones) to print the current employee's payslip or select **Save as PDF** in your browser. Turn off browser headers and footers if you want to omit the URL and print date. Press Escape or use the close button to return to the table.
 
@@ -342,7 +344,7 @@ Amounts are pesos, written as JSON numbers rounded to two decimals. Each pay lin
 | `lateMinutes` | minutes | Time in after the scheduled start. This is the raw punch gap and can include the unpaid break |
 | `undertimeMinutes` | minutes | Time out before the scheduled end. This is the raw punch gap and can include the unpaid break |
 | `deductibleMinutes` | minutes | Scheduled paid minutes that no log covers, gaps between logs included. The unpaid break is never counted. A day has at most 480. This can be more than `lateMinutes` + `undertimeMinutes` on a day with split logs |
-| `absentDays` | days | Scheduled workdays that are not holidays, with no attendance log and no paid leave, plus workdays on approved unpaid leave |
+| `absentDays` | days | Scheduled workdays that are not holidays and have no paid leave, where no attendance log covers a paid shift minute, plus workdays on approved unpaid leave |
 | `overtimeMinutes` | minutes | Approved overtime that overlaps the time clocked in |
 | `overtimePay` | pesos | Overtime pay |
 | `nightMinutes` | minutes | Paid minutes between 22:00 and 06:00 |
@@ -376,6 +378,7 @@ How some cases are handled:
 - **Several logs on one shift date:** worked minutes, overtime and premiums use the clocked intervals. Basic pay follows the scheduled-workday proration formula. A complete log can earn overtime when another log is missing its clock-out. Scheduled paid minutes that no log covers are deducted, including the gap between logs. Time outside the shift never offsets them. The day is flagged in `reviewDays`.
 - **Approved paid leave:** on a scheduled non-holiday workday it takes precedence over attendance deductions. With a log, there is no late, undertime or absence deduction (`deductibleMinutes` is 0). The punches are still reported in `lateMinutes`, `undertimeMinutes` and `hoursWorked`. Payroll never cancels the leave or restores leave credits. Overtime and premiums follow their usual rules.
 - **Approved unpaid leave:** on a scheduled non-holiday workday it is an absence, even if the employee clocked in. On a scheduled holiday, work and eligible overtime follow the holiday rules. On a rest day, only eligible overtime is paid. Any day with approved leave and a log is flagged in `reviewDays`.
+- **Logs that cover no paid shift minute:** for example a log only after the shift ends, only before it starts, or only inside the break. On a scheduled non-holiday workday without paid leave, the day is an absence. Late, undertime and deductible minutes are 0 for it, and the cost is the same daily rate, now on the absence line. Approved overtime that overlaps a complete log is still paid. A clock-in at or after the shift end with no clock-out covers no time, so its overtime is not paid, and the day is flagged in `reviewDays`.
 - **Late and undertime:** `lateMinutes` and `undertimeMinutes` compare the first time in and the last time out with the scheduled start and end. They are raw punch gaps and can include the unpaid break. The deduction uses `deductibleMinutes`, the scheduled paid minutes no log covers. The break is never charged, and one day never costs more than the shift's 480 paid minutes.
 
 #### Change from the original payroll rules

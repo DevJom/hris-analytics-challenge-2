@@ -233,7 +233,10 @@ export const calculatePeriodPay: CalculatePeriodPay = (input: EmployeePeriodInpu
     // Unpaid leave acts only on a scheduled non-holiday workday. There it is an absence even with
     // a log, and the log and its overtime earn nothing. On a holiday or rest day it has nothing to act on.
     const unpaidLeaveApplies = day.leave === 'unpaid' && !day.restDay && !day.holiday;
-    const punches = unpaidLeaveApplies ? undefined : dayPunches;
+    // A punch with no time out that starts at or after the scheduled end covers no shift time, so it
+    // is ignored. A day left with no punches follows the no-log path.
+    const covering = dayPunches?.filter((p) => p.timeOut !== null || p.timeIn < shiftEnd);
+    const punches = unpaidLeaveApplies || !covering?.length ? undefined : covering;
 
     if (!punches) {
       if (!day.restDay && !day.holiday && day.leave !== 'paid') absentDays++;
@@ -249,6 +252,10 @@ export const calculatePeriodPay: CalculatePeriodPay = (input: EmployeePeriodInpu
           const premium = day.holiday === 'regular' ? settings.holidayPremium.regularHoliday : settings.holidayPremium.specialDay;
           holidayMinutes += paidMinutes;
           holidayUnits = add(holidayUnits, mul(premium, rational(BigInt(paidMinutes))));
+        } else if (paidMinutes === 0 && day.leave !== 'paid') {
+          // Logs that cover no paid shift minute, such as a complete log after the shift or only
+          // inside the break, make the day an absence. Overtime that overlaps them is still paid below.
+          absentDays++;
         } else {
           // Late and undertime report the raw punch deviations. Only the scheduled paid minutes
           // missed cost money, and nothing is deducted on approved paid leave.

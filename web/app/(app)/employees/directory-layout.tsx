@@ -1,24 +1,48 @@
 import type { ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Network, UserRoundCheck, UsersRound } from 'lucide-react';
+import { SummaryCards } from '@/components/ui/summary-cards';
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { DirectoryOptions, SortColumn } from '@/lib/employee-directory';
+import type { DirectoryOptions, getDirectoryView, SortColumn } from '@/lib/employee-directory';
 import { cn } from '@/lib/utils';
 import { PageTitle } from '../page-title';
 import { EmployeeNavigation } from './employee-navigation';
 import styles from './directory.module.css';
 
-export function DirectoryFrame({ children }: { children: ReactNode }) {
+export function DirectoryFrame({ children, summary, actions }: { children: ReactNode; summary?: ReactNode; actions?: ReactNode }) {
   return (
     <section aria-labelledby="employees-heading" className={cn(styles.directory, '@container flex max-h-full flex-col gap-(--directory-gap)')}>
-      <header className="shrink-0">
-        <PageTitle id="employees-heading">Employees</PageTitle>
-        <p className="mt-1 text-sm text-muted-foreground sm:text-base [@media(max-height:54rem)]:hidden">Find people, their teams, and work contact details.</p>
-      </header>
-
-      <div id="employee-results" className="flex min-h-0 scroll-mt-[calc(var(--bar-height)+1rem)] flex-col rounded-xl border bg-card px-3 py-(--directory-gap) shadow-sm @5xl:px-5">
-        <EmployeeNavigation>{children}</EmployeeNavigation>
-      </div>
+      <EmployeeNavigation>
+        <header className="flex shrink-0 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <PageTitle id="employees-heading">Employees</PageTitle>
+            <p className="mt-1 text-sm text-muted-foreground">Find employees and view their work profiles.</p>
+          </div>
+          {actions}
+        </header>
+        {summary}
+        <div id="employee-results" className="flex min-h-0 scroll-mt-[calc(var(--bar-height)+1rem)] flex-col rounded-xl border bg-card px-3 py-(--directory-gap) shadow-sm @5xl:px-5">
+          {children}
+        </div>
+      </EmployeeNavigation>
     </section>
+  );
+}
+
+export function DirectorySummary({ metrics }: { metrics?: ReturnType<typeof getDirectoryView>['metrics'] }) {
+  const loadingValue = (
+    <span aria-hidden="true" className="flex h-[1lh] items-center">
+      <span className="h-3 w-8 rounded-sm bg-white/25 motion-safe:animate-pulse" />
+    </span>
+  );
+  return (
+    <SummaryCards label="Employee directory totals"
+      className="grid-cols-3 @max-sm:[&_div]:px-2 @max-sm:[&_dt]:gap-1.5 @max-[21rem]:[&_dt_svg]:hidden"
+      cards={[
+        { label: 'Employees', icon: UsersRound, value: metrics?.employees ?? loadingValue },
+        { label: 'Active', icon: UserRoundCheck, value: metrics?.active ?? loadingValue },
+        { label: 'No. of Teams', icon: Network, value: metrics?.teams ?? loadingValue },
+      ]}
+    />
   );
 }
 

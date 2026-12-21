@@ -1,7 +1,7 @@
 'use client';
 
 import { Combobox } from '@base-ui/react/combobox';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search, type LucideIcon } from 'lucide-react';
 
 interface SearchableSelectProps {
   name: string;
@@ -10,28 +10,35 @@ interface SearchableSelectProps {
   searchLabel: string;
   choices: string[];
   value: string;
+  icon?: LucideIcon;
+  formatOption?: (value: string) => string;
   onChange: (value: string) => void;
 }
 
 export function SearchableSelect({
-  name, label, allLabel, searchLabel, choices, value, onChange,
+  name, label, allLabel, searchLabel, choices, value, icon: Icon, formatOption, onChange,
 }: SearchableSelectProps) {
+  const optionLabel = (item: string) => item ? (formatOption?.(item) ?? item) : (allLabel ?? '');
+  const selectedLabel = optionLabel(value);
   return (
     <Combobox.Root
       name={name}
       items={allLabel ? ['', ...choices] : choices}
-      itemToStringLabel={(item) => item || allLabel || ''}
+      itemToStringLabel={optionLabel}
       value={value}
       onValueChange={(item) => onChange(item ?? '')}
       autoHighlight
     >
       <Combobox.Trigger
         type="button"
-        aria-label={`${label}, ${value || allLabel}`}
-        title={value || allLabel}
+        aria-label={`${label}, ${selectedLabel}`}
+        title={selectedLabel}
         className="flex h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-xs hover:border-brand-teal focus-visible:outline-2 focus-visible:outline-ring data-popup-open:border-brand-teal data-popup-open:ring-2 data-popup-open:ring-brand-teal/15"
       >
-        <span className="truncate">{value || allLabel}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {Icon && <Icon aria-hidden="true" className="size-4 shrink-0 text-brand-teal" />}
+          <span className="truncate">{selectedLabel}</span>
+        </span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </Combobox.Trigger>
       <Combobox.Portal>
@@ -55,7 +62,7 @@ export function SearchableSelect({
                   value={item}
                   className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-accent data-highlighted:ring-1 data-highlighted:ring-brand-teal/25 data-highlighted:ring-inset data-selected:bg-brand-mint/35 data-selected:font-medium data-selected:text-brand-ink"
                 >
-                  {item || allLabel}
+                  {optionLabel(item)}
                   <Combobox.ItemIndicator>
                     <Check aria-hidden="true" className="size-4 text-brand-teal" />
                   </Combobox.ItemIndicator>

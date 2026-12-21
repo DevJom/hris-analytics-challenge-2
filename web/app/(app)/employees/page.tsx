@@ -5,17 +5,18 @@ import { Button } from '@/components/ui/button';
 import { Table, TableCaption, TableCell, TableRow } from '@/components/ui/table';
 import { getViewer, pageData } from '@/lib/page-data';
 import {
-  employeeDirectoryHref, getDirectoryView,
-  type DirectoryEmployee, type DirectoryParams,
+  employeeDirectoryHref, employeeStatusLabel, getDirectoryView,
+  type DirectoryEmployee, type DirectoryMember, type DirectoryParams,
 } from '@/lib/employee-directory';
 import { fullName, initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { LoadFailure } from '../load-failure';
 import { EmployeeActions } from './employee-actions';
+import { EmployeeExportButton } from './employee-export-button';
 import { EmployeePageSizeControl } from './employee-page-size';
 import { EmployeePagination } from './employee-pagination';
 import { EmployeeSearch } from './employee-search';
-import { DirectoryFrame, DirectoryTableHeader } from './directory-layout';
+import { DirectoryFrame, DirectorySummary, DirectoryTableHeader } from './directory-layout';
 import { EmployeeRows } from './employee-navigation';
 
 const avatarColors = [
@@ -42,15 +43,16 @@ function Avatar({ employee, compact = false }: { employee: DirectoryEmployee; co
 }
 
 function Status({ status }: { status: string }) {
+  const label = employeeStatusLabel(status);
   return (
     <Badge variant="outline" className={cn(
-      'gap-1.5 rounded-full px-2.5 py-0.5 font-medium capitalize',
-      status === 'active'
+      'gap-1.5 rounded-full px-2.5 py-0.5 font-medium',
+      label === 'Active'
         ? 'border-brand-mint/70 bg-brand-mint/25 text-brand-teal'
         : 'border-slate-200 bg-slate-50 text-slate-600',
     )}>
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-      {status}
+      {label}
     </Badge>
   );
 }
@@ -103,22 +105,24 @@ function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
 
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<DirectoryParams> }) {
   const [directory, viewer] = await Promise.all([
-    pageData<{ data: DirectoryEmployee[] }>('/employees'),
+    pageData<{ data: DirectoryMember[] }>('/employees'),
     getViewer(),
   ]);
   if (!viewer?.role || !Array.isArray(directory?.data)) {
     return <DirectoryFrame><LoadFailure /></DirectoryFrame>;
   }
 
-  const { data, total, page, pageCount, pageSize, first, last, search, options, teams, positions, counts } =
+  const { data, total, page, pageCount, pageSize, first, last, search, options, teams, positions, statuses, metrics } =
     getDirectoryView(directory.data, await searchParams);
   const filtered = search || options.team || options.position || options.status;
+  const canExport = viewer.role === 'admin' || viewer.role === 'hr';
 
   return (
-    <DirectoryFrame>
+    <DirectoryFrame summary={<DirectorySummary metrics={metrics} />} actions={canExport && (
+      <EmployeeExportButton key={employeeDirectoryHref(search, 1, undefined, options)} search={search} options={options} total={total} />
+    )}>
       <EmployeeSearch
-        search={search} pageSize={pageSize} options={options} teams={teams} positions={positions} counts={counts}
-        canExport={viewer.role === 'admin' || viewer.role === 'hr'}
+        search={search} pageSize={pageSize} options={options} teams={teams} positions={positions} statuses={statuses} total={total}
       />
       {total === 0 ? (
         <div className="flex flex-col items-center px-5 py-4 text-center [@media(min-height:45rem)]:py-14">

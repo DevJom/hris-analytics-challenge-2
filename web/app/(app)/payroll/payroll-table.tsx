@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, ClockAlert } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DEFAULT_EMPLOYEE_PAGE_SIZE } from '@/lib/employee-directory';
 import { fullName, initials } from '@/lib/format';
 import {
   deductions, pesos, reviewReason, type PayPeriod, type PayrollColumn, type PayrollFilters, type payrollTotals, type payrollView,
@@ -36,6 +37,41 @@ interface TableProps {
 
 export function PayrollTable({ view, period, totals, filters, onSort }: TableProps) {
   const [selected, select] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const scrollable = view.data.length > DEFAULT_EMPLOYEE_PAGE_SIZE;
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    container.scrollTop = 0;
+    if (!scrollable) return;
+
+    const table = container.querySelector('table');
+    const header = table?.tHead;
+    const body = table?.tBodies[0];
+    const footer = table?.tFoot;
+    if (!header || !body || !footer) return;
+
+    const visibleRows = Array.from(body.rows).slice(0, DEFAULT_EMPLOYEE_PAGE_SIZE);
+    const fitRows = () => {
+      const headerHeight = header.getBoundingClientRect().height;
+      const footerHeight = footer.getBoundingClientRect().height;
+      const rowsHeight = visibleRows.reduce((height, row) => height + row.getBoundingClientRect().height, 0);
+      container.style.maxHeight = `${headerHeight + rowsHeight + footerHeight}px`;
+      container.style.scrollPaddingBlock = `${headerHeight}px ${footerHeight}px`;
+    };
+    fitRows();
+
+    const observer = new ResizeObserver(fitRows);
+    [header, ...visibleRows, footer].forEach((element) => observer.observe(element));
+    return () => {
+      observer.disconnect();
+      container.style.removeProperty('max-height');
+      container.style.removeProperty('scroll-padding-block');
+    };
+  }, [view.data, scrollable]);
+
   function header(key: PayrollColumn, label: string, style: string) {
     const active = filters.sort === key;
     const Icon = !active ? ArrowUpDown : filters.descending ? ArrowDown : ArrowUp;
@@ -50,9 +86,15 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
 
   return (
     <>
-      <Table className="text-xs tabular-nums @xs:text-sm">
+      <Table className="text-xs tabular-nums @xs:text-sm" containerProps={{
+        ref: containerRef,
+        role: scrollable ? 'region' : undefined,
+        'aria-label': scrollable ? 'Payroll results' : undefined,
+        tabIndex: scrollable ? 0 : undefined,
+        className: scrollable ? 'overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring' : undefined,
+      }}>
         <caption className="sr-only">Payroll for {period.label}</caption>
-        <TableHeader className="bg-linear-to-r from-brand-teal to-brand-deep text-brand-foreground [&_th]:font-semibold [&_th]:text-inherit">
+        <TableHeader className="sticky top-0 z-10 bg-linear-to-r from-brand-teal to-brand-deep text-brand-foreground [&_th]:font-semibold [&_th]:text-inherit">
           <TableRow className="hover:bg-transparent">
             {header('name', 'Employee', 'pl-2 @lg:pl-4')}
             {columns.map(({ key, label, visibility }) => header(key, label, cn('text-right', visibility)))}
@@ -62,7 +104,9 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
         <TableBody>
           {view.data.map((row, index) => (
             <TableRow key={row.employeeNo} onClick={() => select(view.first - 1 + index)}
-              className="cursor-pointer border-brand-teal/10 even:bg-brand-teal/3 focus-within:bg-brand-mint/15 hover:bg-brand-mint/15">
+              className={cn('cursor-pointer border-brand-teal/10', row.reviewDays > 0
+                ? 'bg-amber-200/50 focus-within:bg-amber-300/40 hover:bg-amber-300/40'
+                : 'even:bg-brand-teal/3 focus-within:bg-brand-mint/15 hover:bg-brand-mint/15')}>
               <th scope="row" className="py-1.5 pl-2 text-left font-normal @lg:pl-4">
                 <button aria-haspopup="dialog" aria-label={'View payslip for ' + fullName(row) + (row.reviewDays ? ', needs review, ' + reviewReason(row.reviewDays) : '')}
                   className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded text-left focus-visible:outline-ring">
@@ -74,7 +118,7 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
                     <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                       {row.employeeNo}
                       {row.reviewDays > 0 && (
-                        <span title={reviewReason(row.reviewDays)} className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] leading-3 font-semibold text-amber-950 ring-1 ring-amber-300/70 ring-inset">
+                        <span title={reviewReason(row.reviewDays)} className="inline-flex items-center gap-1 font-semibold text-amber-950">
                           <ClockAlert aria-hidden="true" className="size-3" />Review
                         </span>
                       )}
@@ -87,7 +131,7 @@ export function PayrollTable({ view, period, totals, filters, onSort }: TablePro
             </TableRow>
           ))}
         </TableBody>
-        <tfoot className="bg-accent font-semibold text-brand-deep">
+        <tfoot className="sticky bottom-0 z-10 bg-accent font-semibold text-brand-deep">
           <tr>
             <th scope="row" className="py-3 pl-2 text-left @lg:pl-4">Period total</th>
             {columns.map((column) => amountCell(column, totals[column.key]))}
