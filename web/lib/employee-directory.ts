@@ -16,6 +16,10 @@ export interface DirectoryEmployee extends SearchableEmployee {
   position: { title: string };
 }
 
+export interface DirectoryMember extends DirectoryEmployee {
+  teamId: number;
+}
+
 export type SortColumn = 'name' | 'team' | 'position';
 
 export function resolveSortColumn(value: string | string[] | undefined): SortColumn | undefined {
@@ -23,7 +27,7 @@ export function resolveSortColumn(value: string | string[] | undefined): SortCol
 }
 
 export interface DirectoryOptions {
-  status?: 'active' | 'resigned';
+  status?: string;
   team?: string;
   position?: string;
   sort?: SortColumn;
@@ -35,9 +39,19 @@ export type DirectoryParams = Partial<Record<
 >>;
 
 const alphabetical = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+const standardStatuses = ['active', 'resigned', 'awol'];
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function normalizeStatus(status: string) {
+  return status.trim().toLowerCase();
+}
+
+export function employeeStatusLabel(status: string) {
+  const label = normalizeStatus(status);
+  return label === 'awol' ? 'AWOL' : label.replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function resolveEmployeePageSize(value: string | string[] | undefined): EmployeePageSize {
@@ -76,27 +90,24 @@ function sortValue(employee: DirectoryEmployee, column: SortColumn) {
 }
 
 export function getDirectoryResults(employees: readonly DirectoryEmployee[], params: DirectoryParams) {
-  // Keep both dropdowns usable even if the current combination has no matches.
+  // Keep all choices available even if the current combination has no matches.
   const teams = [...new Set(employees.map((employee) => employee.team.name))].sort(alphabetical.compare);
   const positions = [...new Set(employees.map((employee) => employee.position.title))].sort(alphabetical.compare);
+  const statuses = [...new Set([
+    ...standardStatuses, ...employees.map((employee) => normalizeStatus(employee.status)).filter(Boolean).sort(alphabetical.compare),
+  ])];
   const search = typeof params.search === 'string' ? params.search.trim() : '';
-  const status = params.status === 'active' || params.status === 'resigned' ? params.status : undefined;
+  const status = typeof params.status === 'string' && statuses.includes(params.status) ? params.status : undefined;
   const team = typeof params.team === 'string' && teams.includes(params.team) ? params.team : '';
   const position = typeof params.position === 'string' && positions.includes(params.position) ? params.position : '';
   const sort = resolveSortColumn(params.sort);
   const order = sort && params.order === 'desc' ? 'desc' : 'asc';
   const options: DirectoryOptions = { status, team, position, sort, order };
 
-  const matches = searchEmployees(employees, search).filter((employee) =>
-    (!team || employee.team.name === team) && (!position || employee.position.title === position),
+  const filtered = searchEmployees(employees, search).filter((employee) =>
+    (!team || employee.team.name === team) && (!position || employee.position.title === position)
+    && (!status || normalizeStatus(employee.status) === status),
   );
-  // Count the whole matching set before narrowing to one status or page.
-  const counts = {
-    all: matches.length,
-    active: matches.filter((employee) => employee.status === 'active').length,
-    resigned: matches.filter((employee) => employee.status === 'resigned').length,
-  };
-  const filtered = status ? matches.filter((employee) => employee.status === status) : matches;
   if (sort) {
     const direction = order === 'desc' ? -1 : 1;
     filtered.sort((a, b) =>
@@ -106,12 +117,17 @@ export function getDirectoryResults(employees: readonly DirectoryEmployee[], par
     );
   }
 
-  return { filtered, teams, positions, search, options, counts };
+  return { filtered, teams, positions, statuses, search, options };
 }
 
-export function getDirectoryView(employees: readonly DirectoryEmployee[], params: DirectoryParams) {
+export function getDirectoryView(employees: readonly DirectoryMember[], params: DirectoryParams) {
   const { filtered, ...controls } = getDirectoryResults(employees, params);
-  return { ...getEmployeePage(filtered, '', params.page, params.pageSize), ...controls };
+  const metrics = {
+    employees: employees.length,
+    active: employees.filter((employee) => normalizeStatus(employee.status) === 'active').length,
+    teams: new Set(employees.map((employee) => employee.teamId)).size,
+  };
+  return { ...getEmployeePage(filtered, '', params.page, params.pageSize), ...controls, metrics };
 }
 
 export function searchEmployees<T extends SearchableEmployee>(employees: readonly T[], search: string) {

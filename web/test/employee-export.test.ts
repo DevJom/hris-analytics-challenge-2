@@ -34,6 +34,21 @@ describe('employee directory CSV', () => {
     );
   });
 
+  it('exports only employees matching an additional status and the other directory filters', () => {
+    const people = [
+      employee,
+      { ...employee, employeeNo: 'DEMO-002', status: 'AWOL' },
+      { ...employee, employeeNo: 'DEMO-003', status: 'AWOL', team: { name: 'Finance' } },
+      { ...employee, employeeNo: 'DEMO-004', status: 'on_leave' },
+    ];
+    const csv = employeeCsv(people, { status: 'awol', team: 'Care', position: 'Agent', search: 'maria' });
+    expect(csv?.trimEnd().split('\r\n').slice(1)).toEqual([
+      '"DEMO-002","María Reyes","Care","Agent","demo@example.test","AWOL"',
+    ]);
+    expect(employeeCsv(people, { status: 'on_leave' })).toContain('"DEMO-004"');
+    expect(employeeCsv([employee], { status: 'awol' })).toBeNull();
+  });
+
   it.each(['=1+1', ' +12', '-12', '\t@SUM(1)'])('writes formula-like text as a literal (%s)', (title) => {
     expect(employeeCsv([{ ...employee, position: { title } }], {})).toContain(',"\'' + title + '",');
   });

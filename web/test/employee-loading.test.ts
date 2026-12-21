@@ -14,6 +14,9 @@ describe('employee loading states', () => {
     expect(html).toContain('Loading employees');
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Search employees');
+    expect(html).toContain('Employee directory totals');
+    expect(html).toContain('No. of Teams');
+    expect(html).toContain('Filter by status, All statuses');
     expect(html).toContain('Work email');
     expect(html).not.toContain('Export employees');
     expect(html).not.toContain('No matching employees');

@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import {
-  Banknote, CalendarDays, ChevronDown, Download, FileSpreadsheet, FileText, Info, LoaderCircle, ReceiptText, Search, UsersRound, Wallet,
+  Banknote, Briefcase, CalendarDays, CalendarRange, ChevronDown, Download, FileSpreadsheet,
+  FileText, Info, ListFilter, LoaderCircle, ReceiptText, Search, Users, UsersRound, Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { SummaryCards } from '@/components/ui/summary-cards';
 import { EMPLOYEE_PAGE_SIZES, resolveEmployeePageSize } from '@/lib/employee-directory';
 import {
   formatPayday, payrollTotals, payrollView, pesos, type PayPeriod, type PayrollFilters, type Payslip,
@@ -31,21 +33,7 @@ function Summary({ rows }: { rows: Payslip[] }) {
     { label: 'Deductions', value: pesos(totals.deductions), icon: ReceiptText },
     { label: 'Net pay', value: pesos(totals.netPay), icon: Wallet },
   ];
-  return (
-    <dl className="grid shrink-0 grid-cols-2 gap-2 @2xl:grid-cols-4 @4xl:gap-4" aria-label="Full period totals">
-      {cards.map(({ label, value, icon: Icon }) => (
-        <div key={label} className="rounded-xl border border-brand-teal bg-linear-to-r from-brand-teal to-brand-deep px-3 py-2 text-white shadow-sm @lg:py-3 @4xl:px-5 @4xl:py-4">
-          <dt className="flex items-center gap-2 text-xs font-medium @lg:text-sm">
-            <Icon aria-hidden="true" className="size-4 text-brand-mint" />
-            {label}
-          </dt>
-          <dd className="mt-1 text-sm font-semibold tracking-tight tabular-nums @xs:text-base @lg:text-lg @4xl:text-2xl">
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <SummaryCards label="Full period totals" className="grid-cols-2 @2xl:grid-cols-4" cards={cards} />;
 }
 
 function ExportButton({ period, disabled }: { period: PayPeriod; disabled: boolean }) {
@@ -171,7 +159,7 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
               {pending && <LoaderCircle className="size-4 motion-safe:animate-spin" aria-label="Loading period" />}
             </div>
             <SearchableSelect label="Pay period" name="period" searchLabel="Search pay periods"
-              choices={periods.map((item) => item.label)} value={period.label}
+              choices={periods.map((item) => item.label)} value={period.label} icon={CalendarRange}
               onChange={(label) => {
                 const next = periods.find((item) => item.label === label);
                 if (next && next.id !== period.id) startChange(() => router.push('/payroll?period=' + next.id, { scroll: false }));
@@ -186,18 +174,18 @@ export function Payroll({ periods, period, rows }: { periods: PayPeriod[]; perio
         <div role="search" aria-label="Payroll filters"
           className="grid grid-cols-2 gap-2 @sm:gap-3 @3xl:grid-cols-[1.08fr_1fr_1fr_1fr]">
           <div className="relative col-span-2 @sm:col-span-1">
-            <Search aria-hidden="true" className="absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-brand-teal" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-teal" />
             <Input type="search" aria-label="Search employees" placeholder="Search by name or ID" value={filters.search}
-              onChange={(event) => update({ search: event.target.value })} className="h-11 rounded-lg pl-10" />
+              onChange={(event) => update({ search: event.target.value })} className="h-11 rounded-lg pl-9" />
           </div>
           <div className="col-span-2 min-w-0 @sm:col-span-1">
             <SearchableSelect label="Filter by status" name="status" allLabel="All statuses"
-              searchLabel="Search statuses" choices={[reviewOption]} value={filters.review ? reviewOption : ''}
+              searchLabel="Search statuses" choices={[reviewOption]} value={filters.review ? reviewOption : ''} icon={ListFilter}
               onChange={(value) => update({ review: value === reviewOption })} />
           </div>
-          {(['team', 'position'] as const).map((field) => (
+          {([{ field: 'team', icon: Users }, { field: 'position', icon: Briefcase }] as const).map(({ field, icon }) => (
             <SearchableSelect key={field} name={field} label={'Filter by ' + field} allLabel={'All ' + field + 's'}
-              searchLabel={'Search ' + field + 's'} choices={[...new Set(rows.map((row) => row[field]))].sort()}
+              searchLabel={'Search ' + field + 's'} choices={[...new Set(rows.map((row) => row[field]))].sort()} icon={icon}
               value={filters[field]} onChange={(value) => update({ [field]: value })} />
           ))}
         </div>
