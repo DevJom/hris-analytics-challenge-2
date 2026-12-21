@@ -342,7 +342,7 @@ Amounts are pesos, written as JSON numbers rounded to two decimals. Each pay lin
 | `lateMinutes` | minutes | Time in after the scheduled start. This is the raw punch gap and can include the unpaid break |
 | `undertimeMinutes` | minutes | Time out before the scheduled end. This is the raw punch gap and can include the unpaid break |
 | `deductibleMinutes` | minutes | Scheduled paid minutes that no log covers, gaps between logs included. The unpaid break is never counted. A day has at most 480. This can be more than `lateMinutes` + `undertimeMinutes` on a day with split logs |
-| `absentDays` | days | Scheduled workdays that are not holidays, with no attendance log and no paid leave, plus workdays on approved unpaid leave |
+| `absentDays` | days | Scheduled workdays that are not holidays and have no paid leave, where no attendance log covers a paid shift minute, plus workdays on approved unpaid leave |
 | `overtimeMinutes` | minutes | Approved overtime that overlaps the time clocked in |
 | `overtimePay` | pesos | Overtime pay |
 | `nightMinutes` | minutes | Paid minutes between 22:00 and 06:00 |
@@ -376,6 +376,7 @@ How some cases are handled:
 - **Several logs on one shift date:** worked minutes, overtime and premiums use the clocked intervals. Basic pay follows the scheduled-workday proration formula. A complete log can earn overtime when another log is missing its clock-out. Scheduled paid minutes that no log covers are deducted, including the gap between logs. Time outside the shift never offsets them. The day is flagged in `reviewDays`.
 - **Approved paid leave:** on a scheduled non-holiday workday it takes precedence over attendance deductions. With a log, there is no late, undertime or absence deduction (`deductibleMinutes` is 0). The punches are still reported in `lateMinutes`, `undertimeMinutes` and `hoursWorked`. Payroll never cancels the leave or restores leave credits. Overtime and premiums follow their usual rules.
 - **Approved unpaid leave:** on a scheduled non-holiday workday it is an absence, even if the employee clocked in. On a scheduled holiday, work and eligible overtime follow the holiday rules. On a rest day, only eligible overtime is paid. Any day with approved leave and a log is flagged in `reviewDays`.
+- **Logs that cover no paid shift minute:** for example a log only after the shift ends, only before it starts, or only inside the break. On a scheduled non-holiday workday without paid leave, the day is an absence. Late, undertime and deductible minutes are 0 for it, and the cost is the same daily rate, now on the absence line. Approved overtime that overlaps a complete log is still paid. A clock-in at or after the shift end with no clock-out covers no time, so its overtime is not paid, and the day is flagged in `reviewDays`.
 - **Late and undertime:** `lateMinutes` and `undertimeMinutes` compare the first time in and the last time out with the scheduled start and end. They are raw punch gaps and can include the unpaid break. The deduction uses `deductibleMinutes`, the scheduled paid minutes no log covers. The break is never charged, and one day never costs more than the shift's 480 paid minutes.
 
 #### Change from the original payroll rules

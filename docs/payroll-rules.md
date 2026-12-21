@@ -76,6 +76,7 @@ Examples for the day shift (09:00 to 18:00, break 13:00 to 14:00) at ₱24,000 a
 
 - A scheduled workday with no attendance log is an **absence**, unless the employee has approved **paid** leave that day.
 - Approved **unpaid** leave (`UL`) is an absence.
+- A scheduled workday whose attendance logs cover no paid shift minute is also an absence, for example a log only after the shift, only before it or only inside the break. Late, undertime and deductible minutes are 0 for that day. Approved overtime that overlaps the log is still paid. This does not apply on approved paid leave.
 - If an employee clocks in on a scheduled workday with approved **paid** leave, there is no late, undertime or absence deduction. Late, undertime and worked minutes are still reported. Approved overtime and premiums follow their usual rules. The leave is not cancelled, and there is no extra pay for coming in.
 - Mark any day with approved leave and an attendance log as needing HR review (`review_days`).
 - Deduction = absent days × daily rate.
@@ -86,6 +87,7 @@ Examples for the day shift (09:00 to 18:00, break 13:00 to 14:00) at ₱24,000 a
 Sometimes an attendance log has no time out.
 
 - Count the day up to the shift's scheduled end. Undertime for that day is 0.
+- If the time in is at or after the scheduled end, the log covers no shift time. Ignore it. A day with no other log is treated like a day without a log, so a scheduled workday is an absence. Overtime on that log is not paid.
 - Mark the day as needing HR review (`review_days` on the payslip).
 
 ## Overtime

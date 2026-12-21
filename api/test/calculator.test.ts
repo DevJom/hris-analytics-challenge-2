@@ -648,14 +648,7 @@ describe('calculatePeriodPay: deductible minutes are missed paid minutes', () =>
     ['out at break start', '09:00', '13:00', 0, 300, 240, 55172n],
     ['out during the break', '09:00', '13:30', 0, 270, 240, 55172n],
     ['out at break end', '09:00', '14:00', 0, 240, 240, 55172n],
-    ['only inside the break', '13:10', '13:50', 250, 250, 480, 110345n],
     ['early in and late out', '08:00', '19:00', 0, 0, 0, 0n],
-    ['first punch at shift end', '18:00', '19:00', 540, 0, 480, 110345n],
-    ['first punch after shift end', '19:00', '20:00', 600, 0, 480, 110345n],
-    ['last punch before shift start', '06:00', '08:00', 0, 600, 480, 110345n],
-    // Bad data: no time was worked, so the two missed windows must not overlap and charge minutes twice.
-    ['time out before time in', '12:00', '10:00', 180, 480, 480, 110345n],
-    ['time out equal to time in', '12:00', '12:00', 180, 360, 480, 110345n],
   ] as const)('day shift, %s', (_name, timeIn, timeOut, late, undertime, deductible, deduction) => {
     const pay = payFor([log(day, timeIn, timeOut)]);
     expect(pay.lateMinutes).toBe(late);
@@ -664,6 +657,22 @@ describe('calculatePeriodPay: deductible minutes are missed paid minutes', () =>
     expect(pay.lateUndertimeDeduction).toBe(deduction);
     expect(pay.workedMinutes).toBe(SHIFT_PAID_MINUTES - deductible);
     expect(pay.absentDays).toBe(0);
+  });
+
+  // A log that covers no paid shift minute makes the day an absence: the same ₱1,103.45, on the absence line.
+  it.each([
+    ['only inside the break', '13:10', '13:50'],
+    ['first punch at shift end', '18:00', '19:00'],
+    ['first punch after shift end', '19:00', '20:00'],
+    ['last punch before shift start', '06:00', '08:00'],
+    // Bad data: no time was worked.
+    ['time out before time in', '12:00', '10:00'],
+    ['time out equal to time in', '12:00', '12:00'],
+  ] as const)('day shift, %s, is an absence', (_name, timeIn, timeOut) => {
+    expect(payFor([log(day, timeIn, timeOut)])).toMatchObject({
+      absentDays: 1, absenceDeduction: 110345n, lateUndertimeDeduction: 0n,
+      lateMinutes: 0, undertimeMinutes: 0, deductibleMinutes: 0, workedMinutes: 0,
+    });
   });
 
   it('charges a full absence the same 480 minutes, through the absence line only', () => {
@@ -686,8 +695,11 @@ describe('calculatePeriodPay: deductible minutes are missed paid minutes', () =>
           if (minute >= 420 && minute < 480) continue;
           if (minute < from || minute >= to) missed++;
         }
-        if (pay.deductibleMinutes !== missed || pay.workedMinutes !== SHIFT_PAID_MINUTES - missed || pay.lateUndertimeDeduction > 110345n) {
-          expect.fail(`in +${from}, out +${to}: deductible ${pay.deductibleMinutes}, worked ${pay.workedMinutes}, expected missed ${missed}`);
+        // Nothing of the shift worked is an absence instead of a 480-minute deduction.
+        const absent = missed === SHIFT_PAID_MINUTES;
+        const deductible = absent ? 0 : missed;
+        if (pay.deductibleMinutes !== deductible || pay.absentDays !== (absent ? 1 : 0) || pay.workedMinutes !== SHIFT_PAID_MINUTES - missed || pay.lateUndertimeDeduction + pay.absenceDeduction > 110345n) {
+          expect.fail(`in +${from}, out +${to}: deductible ${pay.deductibleMinutes}, absent ${pay.absentDays}, worked ${pay.workedMinutes}, expected missed ${missed}`);
         }
       }
     }
@@ -715,9 +727,10 @@ describe('calculatePeriodPay: deductible minutes are missed paid minutes', () =>
     expect(payFor([log(day, '14:00', null)])).toMatchObject({
       lateMinutes: 300, undertimeMinutes: 0, deductibleMinutes: 240, lateUndertimeDeduction: 55172n, reviewDays: 1,
     });
-    // Nothing of the shift was worked, so it costs a full day and no more.
+    // A time in after the shift end covers no shift time, so the day is an absence: a full day and no more.
     expect(payFor([log(day, '19:00', null)])).toMatchObject({
-      lateMinutes: 600, undertimeMinutes: 0, deductibleMinutes: 480, lateUndertimeDeduction: 110345n, reviewDays: 1,
+      lateMinutes: 0, undertimeMinutes: 0, deductibleMinutes: 0, lateUndertimeDeduction: 0n,
+      absentDays: 1, absenceDeduction: 110345n, reviewDays: 1,
     });
   });
 
@@ -775,7 +788,6 @@ describe('calculatePeriodPay: split days deduct uncovered paid minutes', () => {
     ['late, a gap and undertime', [['09:30', '11:00'], ['15:00', '17:00']], 30, 60, 270, 62069n],
     ['a log before the shift', [['06:00', '08:00'], ['14:00', '18:00']], 0, 0, 240, 55172n],
     ['a log after the shift', [['09:00', '12:00'], ['19:00', '21:00']], 0, 0, 300, 68966n],
-    ['only logs outside the shift', [['06:00', '08:00'], ['19:00', '21:00']], 0, 0, 480, 110345n],
     ['a missing time out on the last log', [['10:00', '12:00'], ['15:00', null]], 60, 0, 180, 41379n],
     ['a missing time out on the first log', [['10:00', null], ['15:00', '16:00']], 60, 0, 60, 13793n],
   ] as const)('%s', (_name, punches, late, undertime, deductible, deduction) => {
@@ -788,6 +800,16 @@ describe('calculatePeriodPay: split days deduct uncovered paid minutes', () => {
       workedMinutes: 480 - deductible,
       absentDays: 0,
       reviewDays: 1,
+    };
+    expect(payFor(logs)).toMatchObject(expected);
+    expect(payFor([...logs].reverse())).toMatchObject(expected);
+  });
+
+  it('makes a split day with only logs outside the shift an absence, flagged once', () => {
+    const logs = [log(day, '06:00', '08:00'), log(day, '19:00', '21:00')];
+    const expected = {
+      absentDays: 1, absenceDeduction: 110345n, lateUndertimeDeduction: 0n,
+      lateMinutes: 0, undertimeMinutes: 0, deductibleMinutes: 0, workedMinutes: 0, reviewDays: 1,
     };
     expect(payFor(logs)).toMatchObject(expected);
     expect(payFor([...logs].reverse())).toMatchObject(expected);
@@ -858,5 +880,115 @@ describe('calculatePeriodPay: attendance on approved paid leave', () => {
     const pay = payFor(logs, overrides, overtime);
     expect(pay).toMatchObject({ ...expected, deductibleMinutes: 0 });
     expect(pay).toEqual({ ...payFor(logs, { ...overrides, leave: null }, overtime), reviewDays: 1 });
+  });
+});
+
+describe('calculatePeriodPay: a time in at or after the shift end with no time out', () => {
+  const day = '2026-06-03';
+  const payFor = (logs: LogEntry[], overrides: Partial<DayInput> = {}, overtime: OvertimeEntry[] = []) =>
+    calculatePeriodPay(input(SALARY_24K, oneDay(day, overrides), logs, overtime), SETTINGS);
+  // A full absence at ₱24,000: 24,000 × 12 ÷ 261 = ₱1,103.448… → ₱1,103.45.
+  const absence = {
+    absentDays: 1,
+    absenceDeduction: 110345n,
+    lateUndertimeDeduction: 0n,
+    workedMinutes: 0,
+    lateMinutes: 0,
+    undertimeMinutes: 0,
+    deductibleMinutes: 0,
+    overtimeMinutes: 0,
+    overtimePay: 0n,
+    reviewDays: 1,
+  };
+
+  it('treats a 19:00 time in with no time out on a 09:00–18:00 workday as an absence and pays no overtime', () => {
+    const pay = payFor([log(day, '19:00', null)], {}, [ot(day, '19:00', '21:00')]);
+    expect(pay).toMatchObject(absence);
+    expect(pay.grossPay).toBe(1200000n - 110345n);
+  });
+
+  it('treats a time in exactly at the 18:00 shift end with no time out as an absence', () => {
+    expect(payFor([log(day, '18:00', null)])).toMatchObject(absence);
+  });
+
+  it('treats a night-shift time in at 08:00 the next morning with no time out as an absence', () => {
+    const late: LogEntry = { shiftDate: day, timeIn: at('2026-06-04', '08:00'), timeOut: null };
+    expect(payFor([late], { shift: NIGHT_SHIFT }, [ot(day, '08:00', '10:00', 'approved', '2026-06-04')])).toMatchObject(absence);
+  });
+
+  it('drops only the post-shift punch on a split day and keeps the complete log', () => {
+    const pay = payFor([log(day, '09:00', '18:00'), log(day, '19:00', null)], {}, [ot(day, '19:00', '21:00')]);
+    expect(pay).toMatchObject({
+      absentDays: 0,
+      absenceDeduction: 0n,
+      lateUndertimeDeduction: 0n,
+      workedMinutes: 480,
+      lateMinutes: 0,
+      undertimeMinutes: 0,
+      deductibleMinutes: 0,
+      overtimeMinutes: 0,
+      reviewDays: 1,
+    });
+  });
+
+  it.each([
+    ['rest day', { restDay: true }],
+    ['regular holiday', { holiday: 'regular' }],
+  ] as const)('does not count the punch on a %s as an absence', (_name, overrides) => {
+    expect(payFor([log(day, '19:00', null)], overrides, [ot(day, '19:00', '21:00')])).toMatchObject({
+      absentDays: 0,
+      absenceDeduction: 0n,
+      lateUndertimeDeduction: 0n,
+      workedMinutes: 0,
+      lateMinutes: 0,
+      deductibleMinutes: 0,
+      holidayPay: 0n,
+      overtimeMinutes: 0,
+      overtimePay: 0n,
+      reviewDays: 1,
+    });
+  });
+
+  it('treats a complete 19:00–21:00 log on a workday as an absence and still pays its approved overtime', () => {
+    const pay = payFor([log(day, '19:00', '21:00')], {}, [ot(day, '19:00', '21:00')]);
+    // 120 minutes × 2,400,000 × 12 × 125% ÷ (261 × 480) = 34,482.76… → 34,483 centavos.
+    expect(pay).toMatchObject({
+      absentDays: 1, absenceDeduction: 110345n, lateUndertimeDeduction: 0n,
+      lateMinutes: 0, undertimeMinutes: 0, deductibleMinutes: 0, workedMinutes: 0,
+      overtimeMinutes: 120, overtimePay: 34483n, reviewDays: 0,
+    });
+    expect(pay.grossPay).toBe(1200000n - 110345n + 34483n);
+  });
+
+  it('keeps the same gross pay as the old late-line charge for a complete log after the shift', () => {
+    const offShift = payFor([log(day, '19:00', '20:00')]);
+    const noLog = payFor([]);
+    expect(offShift.grossPay).toBe(noLog.grossPay);
+    expect(offShift.netPay).toBe(noLog.netPay);
+  });
+
+  it('pays approved overtime at 169% for a complete log after the nominal shift on a rest day, with no absence', () => {
+    // 120 minutes × 2,400,000 × 12 × 169% ÷ (261 × 480) = 46,620.69… → 46,621 centavos.
+    expect(payFor([log(day, '19:00', '21:00')], { restDay: true }, [ot(day, '19:00', '21:00')])).toMatchObject({
+      absentDays: 0, absenceDeduction: 0n, deductibleMinutes: 0, overtimeMinutes: 120, overtimePay: 46621n,
+    });
+  });
+
+  it('deducts nothing and counts no absence for a log after the shift on approved paid leave', () => {
+    expect(payFor([log(day, '19:00', '20:00')], { leave: 'paid' })).toMatchObject({
+      absentDays: 0, absenceDeduction: 0n, deductibleMinutes: 0, lateUndertimeDeduction: 0n, reviewDays: 1,
+    });
+  });
+
+  it('still counts an ordinary 09:00 time in with no time out to the scheduled end', () => {
+    expect(payFor([log(day, '09:00', null)])).toMatchObject({
+      absentDays: 0,
+      workedMinutes: 480,
+      lateMinutes: 0,
+      undertimeMinutes: 0,
+      deductibleMinutes: 0,
+      lateUndertimeDeduction: 0n,
+      reviewDays: 1,
+    });
   });
 });
