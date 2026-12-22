@@ -160,6 +160,17 @@ describe('employee personal information routes', () => {
     ] });
   });
 
+  it('returns a work-only directory without reading or auditing protected fields', async () => {
+    mocks.findUser.mockResolvedValue({ id: 90, employeeId: 1, role: 'hr', isActive: true });
+    const response = await request('?includePersonalInfo=false');
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.data).toHaveLength(3);
+    expect(body.data.every((row: { personalInfo?: object }) => !('personalInfo' in row))).toBe(true);
+    expect(mocks.findPersonalMany).not.toHaveBeenCalled();
+    expect(mocks.createAuditMany).not.toHaveBeenCalled();
+  });
+
   it('returns full list fields for HR, own fields for employees, and masked fields for Admin', async () => {
     mocks.findUser.mockResolvedValue({ id: 90, employeeId: 1, role: 'hr', isActive: true });
     expect((await (await request()).json()).data.every((row: { personalInfo?: object }) => row.personalInfo)).toBe(true);
@@ -208,7 +219,9 @@ describe('employee personal information routes', () => {
     const otherTeam = await (await request('/3')).json();
     expect(sameTeam.employeeNo).toBe('TEST-2');
     expect(sameTeam.personalInfo.sssNumber).toBe('**-*******-1');
+    expect(sameTeam.personalInfoAccessLevel).toBe('MASKED');
     expect(otherTeam.employeeNo).toBe('TEST-3');
+    expect(otherTeam.personalInfoAccessLevel).toBe('DENIED');
     expect(otherTeam).not.toHaveProperty('personalInfo');
     expect(mocks.findPersonal).toHaveBeenCalledTimes(1);
     expect(mocks.createAudit).toHaveBeenCalledWith({ data: {
@@ -231,6 +244,7 @@ describe('employee personal information routes', () => {
       mocks.findUser.mockResolvedValue({ id: 90, employeeId: 1, role, isActive: true });
       const body = await (await request('/1')).json();
       expect(body.personalInfo.sssNumber).toBe('00-0000000-1');
+      expect(body.personalInfoAccessLevel).toBe('FULL');
       expect(body.personalInfo.birthDate).toBe('1998-04-09T00:00:00.000Z');
       expect(JSON.stringify(body)).not.toContain('v1:');
       expect(mocks.createAudit).toHaveBeenLastCalledWith({ data: {

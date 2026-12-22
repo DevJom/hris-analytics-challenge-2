@@ -49,6 +49,7 @@ it('returns full and masked records with persisted audit entries for HR and Admi
     expect(JSON.stringify(body)).not.toContain('v1:');
     if (role === 'hr') expect(body.personalInfo.birthDate).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     else expect(body.personalInfo.birthDate).toBe('****-**-**');
+    expect(body.personalInfoAccessLevel).toBe(role === 'hr' ? 'FULL' : 'MASKED');
     const audits = await prisma.personalInfoAuditLog.findMany({
       where: { viewerId: user.id, employeeId: subject.id }, orderBy: { id: 'desc' }, take: 1,
     });
@@ -66,10 +67,13 @@ it('enforces lead team and employee self access using current database relations
   const leadAuditBefore = await prisma.personalInfoAuditLog.count({ where: { viewerId: lead.id } });
   const memberView = await (await fetch(`${base}/employees/${member.id}`, { headers: session(lead) })).json();
   expect(memberView.personalInfo.birthDate).toBe('****-**-**');
+  expect(memberView.personalInfoAccessLevel).toBe('MASKED');
   const outsideView = await (await fetch(`${base}/employees/${outsider.id}`, { headers: session(lead) })).json();
   expect(outsideView).not.toHaveProperty('personalInfo');
+  expect(outsideView.personalInfoAccessLevel).toBe('DENIED');
   const selfView = await (await fetch(`${base}/employees/${lead.employeeId}`, { headers: session(lead) })).json();
   expect(selfView.personalInfo.birthDate).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  expect(selfView.personalInfoAccessLevel).toBe('FULL');
   const leadAudits = await prisma.personalInfoAuditLog.findMany({
     where: { viewerId: lead.id }, orderBy: { id: 'desc' }, take: 2,
   });
@@ -110,6 +114,23 @@ it('audits every displayed personal record in a list and keeps export work only'
   const exported = await (await fetch(`${base}/employees/export`, { headers: session(admin) })).json();
   expect(exported.data[0]).not.toHaveProperty('personalInfo');
   expect(await prisma.personalInfoAuditLog.count({ where: { viewerId: admin.id } })).toBe(before + disclosed.length);
+});
+
+it('loads the work directory without a hidden personal disclosure, then audits one opened profile', async () => {
+  const admin = await prisma.user.findFirstOrThrow({ where: { role: 'admin', isActive: true } });
+  const before = await prisma.personalInfoAuditLog.count({ where: { viewerId: admin.id } });
+  const list = await fetch(`${base}/employees?includePersonalInfo=false`, { headers: session(admin) });
+  expect(list.status).toBe(200);
+  const directory = await list.json();
+  expect(directory.data).toHaveLength(100);
+  expect(directory.data.every((row: { personalInfo?: object }) => !('personalInfo' in row))).toBe(true);
+  expect(await prisma.personalInfoAuditLog.count({ where: { viewerId: admin.id } })).toBe(before);
+  const detail = await fetch(`${base}/employees/${directory.data[0].id}`, { headers: session(admin) });
+  expect(detail.status).toBe(200);
+  const profile = await detail.json();
+  expect(profile.personalInfoAccessLevel).toBe('MASKED');
+  expect(profile.personalInfo.birthDate).toBe('****-**-**');
+  expect(await prisma.personalInfoAuditLog.count({ where: { viewerId: admin.id } })).toBe(before + 1);
 });
 
 it('preserves employee search and audits only the matching personal record', async () => {

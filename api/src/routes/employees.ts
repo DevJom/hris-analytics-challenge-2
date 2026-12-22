@@ -13,6 +13,8 @@ employeesRouter.use('/employees', requireAuth);
 employeesRouter.get('/employees', async (req, res) => {
   const viewer = await resolveCurrentViewer(res);
   if (!viewer) { res.status(403).json({ error: 'Account unavailable.' }); return; }
+  // The work directory needs no protected fields. Detail views load them on demand.
+  const includePersonalInfo = req.query.includePersonalInfo !== 'false';
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   let where = {};
   if (search) {
@@ -32,7 +34,8 @@ employeesRouter.get('/employees', async (req, res) => {
     },
     orderBy: { employeeNo: 'asc' },
   });
-  const visibleIds = employees.filter((employee) => personalInfoAccessLevel(viewer, employee) !== AccessLevel.DENIED)
+  const visibleIds = employees.filter((employee) => includePersonalInfo &&
+    personalInfoAccessLevel(viewer, employee) !== AccessLevel.DENIED)
     .map((employee) => employee.id);
   const personalRows = visibleIds.length ? await prisma.employeePersonalInfo.findMany({
     where: { employeeId: { in: visibleIds } },
@@ -111,7 +114,9 @@ employeesRouter.get('/employees/:id', async (req, res) => {
       return;
     }
   }
-  res.set('Cache-Control', 'private, no-store').json(serializeEmployee(employee, personalInfo));
+  res.set('Cache-Control', 'private, no-store').json({
+    ...serializeEmployee(employee, personalInfo), personalInfoAccessLevel: access,
+  });
 });
 
 /** Daily totals for one employee: messages sent and idle minutes. */

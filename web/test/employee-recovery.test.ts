@@ -30,6 +30,18 @@ async function directory() {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('employee directory recovery', () => {
+  it('requests work-only rows and does not render protected values in the directory', async () => {
+    mockDirectory(() => Response.json({ data: [{
+      id: 7, teamId: 2, employeeNo: 'DEMO-007', firstName: 'Demo', lastName: 'Worker',
+      workEmail: 'worker@example.test', status: 'active', team: { name: 'Care' },
+      position: { title: 'Agent' }, personalInfo: { personalEmail: 'private@example.test' },
+    }] }));
+    const html = await directory();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/employees?includePersonalInfo=false'))).toBe(true);
+    expect(html).toContain('Demo Worker');
+    expect(html).not.toContain('private@example.test');
+  });
+
   it('offers Retry for a failed request and distinguishes a successful empty response', async () => {
     mockDirectory(() => Response.json({ error: 'Internal exception' }, { status: 503 }));
     const html = await directory();

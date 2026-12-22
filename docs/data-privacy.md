@@ -139,6 +139,16 @@ contacts. The API sends `Cache-Control: private, no-store` on successful
 employee responses. `GET /employees/export` keeps its active HR/Admin check
 and returns work directory fields only.
 
+The web directory requests `GET /employees?includePersonalInfo=false`, which
+does not read protected rows or create personal-view audit entries. Opening an
+employee profile calls `GET /employees/:id` through a server action. The detail
+response includes the backend's `personalInfoAccessLevel` decision. The dialog
+shows all twelve approved fields for full or masked access, or a restricted
+message when access is denied. It loads fresh data on each opening and clears
+the displayed values on close. The server action passes only approved fields
+to the browser and handles expired or revoked sessions without showing the
+previous personal response.
+
 | Field | Synthetic value | Masked response |
 |---|---|---|
 | Birth date | `1999-05-15` | `****-**-**` |
