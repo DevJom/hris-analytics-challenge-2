@@ -1,0 +1,21 @@
+.background {
+  background:
+    radial-gradient(ellipse 54% 73% at 6% 14%, #bfece4a8, transparent 93%),
+    radial-gradient(ellipse 55% 76% at 96% 94%, #c3e7f1b8, transparent 92%),
+    #f4f9f9;
+}
+
+.form input:autofill {
+  box-shadow: inset 0 0 0 100px var(--accent);
+  -webkit-text-fill-color: var(--foreground);
+}
+
+.form input:autofill:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* Keep the same password toggle in browsers that supply their own. */
+.form input::-ms-reveal {
+  display: none;
+}

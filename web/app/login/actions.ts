@@ -2,9 +2,10 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { SESSION_COOKIE } from '@/lib/constants';
+import { clearSession, SESSION_COOKIE } from '@/lib/session';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+const unavailable = 'Sign-in is temporarily unavailable. Please try again.';
 
 export interface LoginState {
   error: string | null;
@@ -22,10 +23,12 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       cache: 'no-store',
     });
   } catch {
-    return { error: `Cannot reach the API at ${API_URL}. Is it running?` };
+    return { error: unavailable };
   }
+  if (res.status >= 500) return { error: unavailable };
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) return { error: body.error ?? 'Sign-in failed.' };
+  if (!res.ok) return { error: typeof body?.error === 'string' ? body.error : 'Sign-in failed.' };
+  if (typeof body?.token !== 'string' || !body.token) return { error: unavailable };
 
   (await cookies()).set(SESSION_COOKIE, body.token, {
     httpOnly: true,
@@ -33,10 +36,10 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     path: '/',
     maxAge: 8 * 60 * 60,
   });
-  redirect('/employees');
+  redirect('/dashboard');
 }
 
 export async function logout() {
-  (await cookies()).delete(SESSION_COOKIE);
+  await clearSession();
   redirect('/login');
 }

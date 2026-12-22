@@ -23,6 +23,10 @@ echo "Emptying tables..."
 run_sql -c "TRUNCATE $(echo "$TABLES" | tr ' ' ',') RESTART IDENTITY CASCADE"
 
 for table in $TABLES; do
+  if [ "$table" = "employee_personal_info" ]; then
+    echo "employee_personal_info: encrypted import follows in the API container"
+    continue
+  fi
   t0=$(date +%s)
   gzip -dc "$DATA_DIR/$table.csv.gz" | run_sql \
     -c "SET session_replication_role = replica" \
