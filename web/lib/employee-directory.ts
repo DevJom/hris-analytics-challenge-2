@@ -17,6 +17,7 @@ export interface DirectoryEmployee extends SearchableEmployee {
 }
 
 export interface DirectoryMember extends DirectoryEmployee {
+  id: number;
   teamId: number;
 }
 
@@ -89,7 +90,7 @@ function sortValue(employee: DirectoryEmployee, column: SortColumn) {
   return fullName(employee);
 }
 
-export function getDirectoryResults(employees: readonly DirectoryEmployee[], params: DirectoryParams) {
+export function getDirectoryResults<T extends DirectoryEmployee>(employees: readonly T[], params: DirectoryParams) {
   // Keep all choices available even if the current combination has no matches.
   const teams = [...new Set(employees.map((employee) => employee.team.name))].sort(alphabetical.compare);
   const positions = [...new Set(employees.map((employee) => employee.position.title))].sort(alphabetical.compare);

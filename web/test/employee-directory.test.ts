@@ -14,6 +14,7 @@ const employees = Array.from({ length: 23 }, (_, index) => {
 describe('directory controls', () => {
   const directory = employees.map((employee, index) => ({
     ...employee,
+    id: index + 1,
     teamId: index < 21 ? 2 : 10,
     team: { name: index < 21 ? 'Care 2' : 'Care 10' },
     position: { title: index % 3 ? 'Agent' : 'Lead' },

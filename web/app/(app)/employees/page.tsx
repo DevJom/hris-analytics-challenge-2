@@ -57,7 +57,7 @@ function Status({ status }: { status: string }) {
   );
 }
 
-function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
+function EmployeeRow({ employee }: { employee: DirectoryMember }) {
   const name = fullName(employee);
   return (
     <TableRow className="border-brand-teal/10 even:bg-brand-teal/3 hover:bg-brand-mint/15">
@@ -80,8 +80,8 @@ function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
       <TableCell className="hidden wrap-anywhere whitespace-normal text-muted-foreground @4xl:table-cell">{employee.workEmail}</TableCell>
       <TableCell className="hidden text-center @lg:table-cell"><Status status={employee.status} /></TableCell>
       <TableCell className="w-10 p-0 text-right @2xl:pr-2">
-        <EmployeeActions name={name} email={employee.workEmail}>
-          <div className="space-y-5 p-5 wrap-anywhere">
+        <EmployeeActions employeeId={employee.id} name={name} email={employee.workEmail}>
+          <div className="space-y-5 wrap-anywhere">
             <div className="flex items-center gap-3">
               <Avatar employee={employee} />
               <div>
@@ -105,7 +105,7 @@ function EmployeeRow({ employee }: { employee: DirectoryEmployee }) {
 
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<DirectoryParams> }) {
   const [directory, viewer] = await Promise.all([
-    pageData<{ data: DirectoryMember[] }>('/employees'),
+    pageData<{ data: DirectoryMember[] }>('/employees?includePersonalInfo=false'),
     getViewer(),
   ]);
   if (!viewer?.role || !Array.isArray(directory?.data)) {

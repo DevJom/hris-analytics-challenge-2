@@ -1,21 +1,45 @@
 'use client';
 
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Ellipsis, Mail, UserRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { PersonalProfileResult } from '@/lib/employee-personal-info';
+import { EmployeePersonalInfo } from './employee-personal-info';
+import { loadPersonalProfile } from './personal-profile';
 
 interface EmployeeActionsProps {
+  employeeId: number;
   name: string;
   email: string;
   children: React.ReactNode;
 }
 
-export function EmployeeActions({ name, email, children }: EmployeeActionsProps) {
+export function EmployeeActions({ employeeId, name, email, children }: EmployeeActionsProps) {
   const id = useId();
+  const router = useRouter();
   const actions = useRef<HTMLDivElement>(null);
   const profile = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const requestId = useRef(0);
+  const [personal, setPersonal] = useState<PersonalProfileResult | 'loading' | null>(null);
   const item = 'flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 hover:bg-accent focus-visible:outline-ring';
+
+  function loadPersonal() {
+    const currentRequest = ++requestId.current;
+    setPersonal('loading');
+    void loadPersonalProfile(employeeId).then((result) => {
+      if (currentRequest !== requestId.current || !profile.current?.open) return;
+      if (result.status === 'signed-out') {
+        profile.current.close();
+        router.replace('/login?expired=1');
+        return;
+      }
+      setPersonal(result);
+    }).catch(() => {
+      if (currentRequest === requestId.current && profile.current?.open) setPersonal({ status: 'error' });
+    });
+  }
 
   return (
     <>
@@ -41,6 +65,7 @@ export function EmployeeActions({ name, email, children }: EmployeeActionsProps)
           onClick={() => {
             actions.current?.hidePopover();
             profile.current?.showModal();
+            loadPersonal();
           }}
         >
           <UserRound aria-hidden="true" className="size-4" /> View profile
@@ -53,8 +78,12 @@ export function EmployeeActions({ name, email, children }: EmployeeActionsProps)
         ref={profile}
         aria-label={`Employee profile for ${name}`}
         closedby="any"
-        onClose={() => trigger.current?.focus()}
-        className="m-auto w-[25rem] max-w-[calc(100vw-2rem)] rounded-2xl bg-card text-left text-sm whitespace-normal text-foreground shadow-xl backdrop:bg-slate-950/35"
+        onClose={() => {
+          requestId.current++;
+          setPersonal(null);
+          trigger.current?.focus();
+        }}
+        className="m-auto max-h-[85dvh] w-[36rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl bg-card text-left text-sm whitespace-normal text-foreground shadow-xl backdrop:bg-slate-950/35"
       >
         <div className="flex items-center justify-between bg-linear-to-r from-brand-teal to-brand-deep py-2 pr-2 pl-5 text-white">
           <h2 className="font-semibold">Employee profile</h2>
@@ -62,7 +91,10 @@ export function EmployeeActions({ name, email, children }: EmployeeActionsProps)
             <X aria-hidden="true" />
           </Button>
         </div>
-        {children}
+        <div className="space-y-5 p-5 wrap-anywhere">
+          {children}
+          <EmployeePersonalInfo result={personal} onRetry={loadPersonal} />
+        </div>
       </dialog>
     </>
   );
