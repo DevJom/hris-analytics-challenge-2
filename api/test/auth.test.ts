@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { signToken, verifyToken } from '../src/lib/auth.js';
+import { assertAuthConfig, signToken, verifyToken } from '../src/lib/auth.js';
+
+process.env.JWT_SECRET = 'test-only-jwt-secret';
 
 describe('auth tokens', () => {
   it('round-trips the signed-in user', () => {
@@ -12,5 +14,20 @@ describe('auth tokens', () => {
     const [header, , signature] = token.split('.');
     const forged = Buffer.from(JSON.stringify({ sub: '7', employeeId: 7, role: 'admin' })).toString('base64url');
     expect(() => verifyToken(`${header}.${forged}.${signature}`)).toThrow();
+  });
+
+  it('requires a configured JWT secret', () => {
+    const previous = process.env.JWT_SECRET;
+    delete process.env.JWT_SECRET;
+
+    try {
+      expect(assertAuthConfig).toThrow('JWT_SECRET is required.');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.JWT_SECRET;
+      } else {
+        process.env.JWT_SECRET = previous;
+      }
+    }
   });
 });
